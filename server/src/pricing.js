@@ -8,7 +8,7 @@ export const DEFAULT_PRICING = {
   // graceMinutes: Günün hesabatında ilk saatdan sonra vaxt yarım saatlıq addımla sayılır,
   // hər yarım saatı bu qədər dəqiqə keçmək pulsuzdur (1s10d → 1 saat, 1s15d → 1.5 saat).
   hall: { firstHour: 4, nextHour: 3, cap: 13, graceMinutes: 10 },
-  // Kino otağı: smallGroup.maxPeople nəfərə qədər ilk saat/sonrakı saat;
+  // Cinema otağı: smallGroup.maxPeople nəfərə qədər ilk saat/sonrakı saat;
   // daha çox — saatı perHour, includedPeople nəfərdən sonra hər əlavə nəfər saatda +extraPerPerson.
   room: {
     maxPeople: 8,

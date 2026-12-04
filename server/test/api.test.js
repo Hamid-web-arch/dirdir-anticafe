@@ -2421,3 +2421,17 @@ describe('tez gedən sonda ödəyir', () => {
     assert.deepEqual([r.cash, r.card], [ps[1].amount + ps[2].amount, 7])
   })
 })
+
+describe('keçmiş günə unudulmuş sifariş', () => {
+  it('keçmiş saatla başlayır, seçilən bitmə vaxtı ilə bağlanır', async () => {
+    const t = await createAdmin()
+    const ago = (h) => new Date(Date.now() - h * 3600_000).toISOString()
+    const v = (await api.post('/api/admin/visits').set(bearer(t)).send({ startedAt: ago(50), name: 'Unudulan', persons: [{}] })).body.visit
+    const end = (body) => api.post(`/api/admin/visits/${v.id}/end`).set(bearer(t)).send({ paymentMethod: 'cash', ...body })
+    assert.equal((await end({ endedAt: new Date(Date.now() + 3600_000).toISOString() })).status, 400) // gələcək
+    assert.equal((await end({ endedAt: ago(51) })).status, 400) // başlamadan əvvəl
+    const ok = await end({ endedAt: ago(48) })
+    assert.equal(ok.status, 200, JSON.stringify(ok.body))
+    assert.deepEqual([ok.body.visit.minutes, ok.body.visit.amount], [120, 7])
+  })
+})

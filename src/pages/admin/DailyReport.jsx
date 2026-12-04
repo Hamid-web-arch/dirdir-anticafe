@@ -160,7 +160,7 @@ function CashSplit({ id, due, value, onChange, autoFocus }) {
 // Seansın növü
 const KINDS = {
   hall: { label: 'Ümumi zal', short: 'Zal', icon: PiArmchairBold },
-  room: { label: 'Kino otağı', short: 'Kino', icon: PiFilmSlateBold },
+  room: { label: 'Cinema otağı', short: 'Kino', icon: PiFilmSlateBold },
 }
 
 const dayLabel = (day, options = { day: 'numeric', month: 'long', year: 'numeric' }) => formatAzDate(`${day}T12:00:00`, options)
@@ -312,22 +312,24 @@ export default function AdminDailyReport() {
 
           <div className="grid gap-5 xl:grid-cols-[340px_minmax(0,1fr)] xl:items-start">
             <div className="flex flex-col gap-5 xl:sticky xl:top-6">
-              {isToday ? (
-                <NewVisit
-                  onCreated={(visit) => {
-                    replace(visit)
-                    notify(`${visit.name} — seans başladı`)
-                  }}
-                  roomBusy={roomBusy}
-                />
-              ) : (
+              {!isToday && (
                 <div className={`${card} text-[0.9rem] text-inkdim`}>
-                  Keçmiş günə baxırsan. Yeni müştəri yalnız bu günün hesabatına əlavə olunur.
+                  Keçmiş günə baxırsan: <b className="text-ink">{dayLabel(data.day)}</b>. Unudulan sifarişi aşağıdan bu günə yaz —
+                  başlama saatını seç, sonra cədvəldə "Bitir" basıb bitmə vaxtını və ödənişi qeyd et.
                   <Button variant="dark" size="sm" className="mt-3" onClick={() => goTo(data.today)}>
                     Bu günə qayıt
                   </Button>
                 </div>
               )}
+              <NewVisit
+                key={data.day}
+                day={isToday ? null : data.day}
+                onCreated={(visit) => {
+                  replace(visit)
+                  notify(isToday ? `${visit.name} — seans başladı` : `${visit.name} — sifariş ${dayLabel(data.day)} gününə yazıldı, indi "Bitir" ilə bağla`)
+                }}
+                roomBusy={isToday ? roomBusy : null}
+              />
               <History day={data.day} today={data.today} version={daysVersion} onSelect={goTo} />
             </div>
 
@@ -459,11 +461,17 @@ function VisitTableRow({ tone = '', visit, now, pricing, onChange, onDelete, not
   const [error, setError] = useState(null)
   const isActive = !visit.endedAt
   const isRoom = visit.kind === 'room'
-  const minutes = isActive ? visitMinutes(visit.startedAt, now) : visit.minutes
+  // Keçmiş günə yazılıb, hələ bağlanmayıb: "Bitir"də bitmə vaxtı seçilir (ilkin — başlamadan 1 saat sonra)
+  const pastDay = isActive && visit.day !== bakuDay()
+  const [endAt, setEndAt] = useState(() => toBakuInput(new Date(new Date(visit.startedAt).getTime() + 3600_000)))
+  const endValid = Boolean(endAt) && !Number.isNaN(Date.parse(`${endAt}:00Z`))
+  const endDate = pastDay && endValid ? new Date(fromBakuInput(endAt)) : now
+  const minutes = isActive ? visitMinutes(visit.startedAt, endDate) : visit.minutes
   const price = visitPrice(pricing, minutes, visit)
   const amount = isActive ? price.amount : visit.amount
 
   const act = async (path, options, message) => {
+    if (pastDay && path.endsWith('/end')) options = { ...options, body: { ...options.body, endedAt: fromBakuInput(endAt) } }
     setBusy(true)
     setError(null)
     try {
@@ -525,7 +533,7 @@ function VisitTableRow({ tone = '', visit, now, pricing, onChange, onDelete, not
   const due = round2(amount - deposit - leftPaid)
   const stayed = (visit.persons ?? []).filter((p) => !p.leftAt).length
   const toPay = (visit.persons ?? []).filter((p) => !p.leftAt || !p.paymentMethod).length
-  const canLeave = isActive && !isRoom && stayed > 1
+  const canLeave = isActive && !isRoom && stayed > 1 && !pastDay
   const iconBtn = 'p-1.5 rounded-lg text-inkdim hover:text-ink hover:bg-ink/5 disabled:opacity-40'
 
   return (
@@ -633,6 +641,21 @@ function VisitTableRow({ tone = '', visit, now, pricing, onChange, onDelete, not
           'bg-brand-orange-soft/40',
         )}
       {ending &&
+        pastDay &&
+        full(
+          <label className="flex flex-wrap items-center justify-end gap-2 text-[0.85rem] font-bold">
+            Bitmə vaxtı
+            <input
+              type="datetime-local"
+              value={endAt}
+              onChange={(e) => setEndAt(e.target.value)}
+              className={`bg-bg border-2 rounded-lg px-2 py-1 font-bold ${endValid ? 'border-ink/15' : 'border-brand-pink'}`}
+            />
+            <span className="text-inkdim font-semibold">{durationText(minutes)}</span>
+          </label>,
+          'bg-brand-teal-soft/30',
+        )}
+      {ending &&
         isActive &&
         toPay > 1 &&
         full(
@@ -707,8 +730,8 @@ function VisitTableRow({ tone = '', visit, now, pricing, onChange, onDelete, not
   )
 }
 
-// Seansın nişanları: kino otağı, nəfər sayı, tələbə, promokod, qeydiyyatlı
-// inTable — cədvəldə "Kino otağı" və nəfər sayı öz sütunlarındadır, nişan kimi təkrarlanmır
+// Seansın nişanları: cinema otağı, nəfər sayı, tələbə, promokod, qeydiyyatlı
+// inTable — cədvəldə "Cinema otağı" və nəfər sayı öz sütunlarındadır, nişan kimi təkrarlanmır
 function VisitBadges({ visit, inTable }) {
   const isRoom = visit.kind === 'room'
   const badge = 'inline-flex items-center gap-1 text-[0.7rem] font-bold px-2 py-0.5 rounded-full'
@@ -716,7 +739,7 @@ function VisitBadges({ visit, inTable }) {
     <>
       {isRoom && !inTable && (
         <span className={`${badge} text-brand-orange-deep bg-brand-orange-soft`}>
-          <PiFilmSlateBold size={13} /> Kino otağı
+          <PiFilmSlateBold size={13} /> Cinema otağı
         </span>
       )}
       {visit.people > 1 && !inTable && (
@@ -807,12 +830,12 @@ function DayPicker({ day, today, onChange }) {
 
 // Yeni sifariş: Club üzvləri siyahıdan bir-bir əlavə olunur (hər birinin öz statusu və endirimi),
 // qeydiyyatsız qonaqlar sayla yazılır. Üzv yoxdursa — yazılan ad sifarişin adıdır (köhnə kimi).
-function NewVisit({ onCreated, roomBusy }) {
+function NewVisit({ onCreated, roomBusy, day = null }) {
   const request = useAdminApi()
   const pricing = usePricing()
   const { room, studentDiscount } = pricing
   const [focused, setFocused] = useState(false)
-  const [extrasOpen, setExtrasOpen] = useState(false)
+  const [extrasOpen, setExtrasOpen] = useState(Boolean(day)) // keçmiş gün: saat məcburidir
   const [kind, setKind] = useState('hall')
   const [members, setMembers] = useState([]) // [{ user, student }]
   const [guests, setGuests] = useState(1)
@@ -905,7 +928,11 @@ function NewVisit({ onCreated, roomBusy }) {
     if (promo) body.promoCode = promo.code
     if (customDiscount) body.discount = customDiscount
     if (depositBody(deposit)) body.deposit = depositBody(deposit)
-    if (time) body.startedAt = fromBakuInput(`${bakuDay()}T${time}`)
+    if (day && !time) {
+      setError({ message: 'Keçmiş günə yazmaq üçün başlama saatını seç.' })
+      return
+    }
+    if (time) body.startedAt = fromBakuInput(`${day ?? bakuDay()}T${time}`)
     setSaving(true)
     try {
       const { visit } = await request('/admin/visits', { method: 'POST', body })
@@ -1067,10 +1094,10 @@ function NewVisit({ onCreated, roomBusy }) {
       )}
       {isRoom && roomBusy && (
         <p className="text-[0.8rem] font-semibold text-brand-pink-deep mt-2">
-          Kino otağı məşğuldur — {roomBusy.name} adına seans davam edir.
+          Cinema otağı məşğuldur — {roomBusy.name} adına seans davam edir.
         </p>
       )}
-      {tooMany && <p className="text-[0.8rem] font-semibold text-brand-pink-deep mt-2">Kino otağına ən çox {room.maxPeople} nəfər sığır.</p>}
+      {tooMany && <p className="text-[0.8rem] font-semibold text-brand-pink-deep mt-2">Cinema otağına ən çox {room.maxPeople} nəfər sığır.</p>}
       {isRoom && !roomBusy && !tooMany && (
         <p className="text-[0.75rem] text-inkdim mt-1.5">
           Otaq qiyməti bütün qrup üçündür (ən çox {room.maxPeople} nəfər) — ən yüksək statusun endirimi ilə, nəfərlərə bərabər bölünür.
@@ -1108,7 +1135,7 @@ function NewVisit({ onCreated, roomBusy }) {
           <DiscountField id="visit-discount" value={discount} onChange={setDiscount} error={error?.fields?.['discount.value']} />
           <DepositField id="visit-deposit" value={deposit} onChange={setDeposit} error={error?.fields?.['deposit.amount']} />
           <div>
-            <Label htmlFor="visit-time" hint="boş qalsa — indi">
+            <Label htmlFor="visit-time" hint={day ? 'məcburi' : 'boş qalsa — indi'}>
               Başlama saatı
             </Label>
             <TextInput id="visit-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
@@ -1181,7 +1208,7 @@ function UserGifts({ userId, kind, selectedId, onUse }) {
                   {selected ? <><PiCheckBold size={13} /> Tətbiq olunur</> : 'İstifadə et'}
                 </Button>
               ) : (
-                <span className="text-[0.75rem] font-bold text-inkdim">{s.effect?.only === 'room' ? 'yalnız kino otağında' : 'yalnız zalda'}</span>
+                <span className="text-[0.75rem] font-bold text-inkdim">{s.effect?.only === 'room' ? 'yalnız cinema otağında' : 'yalnız zalda'}</span>
               )}
             </li>
           )
@@ -1192,7 +1219,7 @@ function UserGifts({ userId, kind, selectedId, onUse }) {
   )
 }
 
-// Ümumi zal / Kino otağı seçimi
+// Ümumi zal / Cinema otağı seçimi
 // short — dar yerdə qısa yazı ("Zal" / "Kino")
 function KindToggle({ value, onChange, short }) {
   return (
@@ -1544,7 +1571,7 @@ function EditVisit({ visit, onCancel, onSaved }) {
               }
             />
           ) : (
-            // Davam edən seansın yeri dəyişmir (zal ↔ kino otağı) — yalnız göstərilir
+            // Davam edən seansın yeri dəyişmir (zal ↔ cinema otağı) — yalnız göstərilir
             <div className="flex items-center gap-2 h-[42px] px-3.5 rounded-xl bg-ink/5 font-bold text-[0.9rem] text-inkdim">
               {(() => {
                 const { label, icon: Icon } = KINDS[visit.kind]

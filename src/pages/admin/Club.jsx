@@ -254,7 +254,7 @@ export default function AdminClub() {
               onChange={(v) => set('group')(v === 'group')}
               options={[
                 ['self', 'Yalnız müştərinin özünə', 'Qrupun qalan hissəsi tam qiymət ödəyir'],
-                ['group', 'Bütün qrupa', 'Kino otağında endirim həmişə bütün otağa tətbiq olunur'],
+                ['group', 'Bütün qrupa', 'Cinema otağında endirim həmişə bütün otağa tətbiq olunur'],
               ]}
             />
           </div>
@@ -367,7 +367,7 @@ function TierEditor({ tier, index, range, maxPercent, errors, onChange, onClose,
               <Sentence
                 label={
                   <span className="inline-flex items-center gap-1.5">
-                    <PiFilmSlateBold size={16} /> Kino otağı üçün endirim
+                    <PiFilmSlateBold size={16} /> Cinema otağı üçün endirim
                   </span>
                 }
               >

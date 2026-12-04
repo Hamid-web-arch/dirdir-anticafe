@@ -11,21 +11,21 @@ export const bakuDay = (date = new Date()) => new Date(date.getTime() + BAKU_OFF
 export const visitMinutes = (startedAt, endedAt = new Date()) =>
   Math.max(0, Math.floor((new Date(endedAt).getTime() - new Date(startedAt).getTime()) / 60000))
 
-// Seansın qiyməti. pricing — qiymət cədvəli ({ hall, room }), kind — 'hall' (ümumi zal) və ya 'room' (kino otağı).
+// Seansın qiyməti. pricing — qiymət cədvəli ({ hall, room }), kind — 'hall' (ümumi zal) və ya 'room' (cinema otağı).
 // Vaxt (hər ikisində eyni):
 // - ilk saat həmişə tam ödənilir (30 dəqiqə qalsa da);
 // - sonra vaxt yarım saatlıq addımla sayılır, hər yarım saatı hall.graceMinutes dəqiqə keçmək pulsuzdur:
 //   1s10d → 1 saat, 1s15d → 1.5 saat, 1s40d → 1.5 saat, 1s45d → 2 saat.
 // Zal: nəfər başına, stop çek hər nəfərə; qrupda məbləğ = nəfər başına × nəfər sayı.
-// Kino otağı: bütün otaq üçün (saytdakı kalkulyatorla eyni) — kiçik qrup ilk saat + sonrakı saatlar,
+// Cinema otağı: bütün otaq üçün (saytdakı kalkulyatorla eyni) — kiçik qrup ilk saat + sonrakı saatlar,
 // böyük qrup saatlıq qiymət + daxil olandan artıq hər nəfərə saatlıq əlavə. Stop çek yoxdur.
 // Tələbə endirimi (yalnız zalda): students nəfər tələbədirsə, onların payından qalma müddətinə görə faiz çıxılır —
 // studentDiscount.long.minHours saat və çox qalanda long.percent, short.minHours saat qalanda short.percent.
-// Promokod (zal və kino otağı): bütün məbləğdən promoPercent faiz.
-// Xüsusi endirim (admin verir, zal və kino otağı): bütün məbləğdən discountValue faiz (discountType 'percent')
+// Promokod (zal və cinema otağı): bütün məbləğdən promoPercent faiz.
+// Xüsusi endirim (admin verir, zal və cinema otağı): bütün məbləğdən discountValue faiz (discountType 'percent')
 // və ya discountValue manat ('amount', məbləğdən çox ola bilməz).
 // DırDır Club status endirimi (club — seans başlayanda yazılan status; seans club.minHours saatdan qısadırsa — yoxdur):
-// kino otağında bütün qiymətə, zalda müştərinin
+// cinema otağında bütün qiymətə, zalda müştərinin
 // öz payına (club.group — bütün qrupa). Endirimlər cəmlənmir — hansı çoxdursa, o; club.stack olanda status endirimi
 // digərinin üstünə gəlir. discountSource: 'student' | 'promo' | 'custom' | 'club' | 'gift' | null; clubDiscount — status payı.
 // Üçüncü parametr seansın özü ola bilər: visitPrice(pricing, minutes, visit).
@@ -87,7 +87,7 @@ export function visitPrice(
       people <= smallGroup.maxPeople
         ? smallGroup.firstHour + (hours - 1) * smallGroup.nextHour
         : group.perHour * hours + Math.max(0, people - group.includedPeople) * group.extraPerPerson * hours
-    // Kino otağında status endirimi bütün otağın qiymətinə
+    // Cinema otağında status endirimi bütün otağın qiymətinə
     const { discount, discountSource, clubDiscount } = withClub(
       [
         ['promo', round2((raw * (promoPercent ?? 0)) / 100)],
@@ -139,9 +139,9 @@ export function visitPrice(
   // Hər nəfər öz payını ödəyir:
   // - zal: payı nəfər başı qiymətdir; ondan nəfərin ən böyük endirimi çıxılır — öz statusu (2 saat şərti ilə),
   //   tələbədirsə tələbə endirimi, promokod, xüsusi endirim (manatla olanda sifarişin endirimi nəfərlərə bərabər bölünür);
-  // - kino otağı: qrupdakı ən yüksək statusun endirimi bütün otağa, yekun məbləğ nəfərlərə bərabər bölünür.
+  // - cinema otağı: qrupdakı ən yüksək statusun endirimi bütün otağa, yekun məbləğ nəfərlərə bərabər bölünür.
   // Hədiyyə çarxının hədiyyəsi (p.gift) də endirimlərdən biridir ('gift'), digərləri ilə yarışır (ən böyüyü):
-  // zalda — nəfərin öz payına (faiz və ya pulsuz dəqiqələr ilk saatın qiyməti ilə); kino otağında — faiz bütün otağa.
+  // zalda — nəfərin öz payına (faiz və ya pulsuz dəqiqələr ilk saatın qiyməti ilə); cinema otağında — faiz bütün otağa.
   function personsPrice() {
     const n = persons.length
     const promoPct = promoPercent ?? 0

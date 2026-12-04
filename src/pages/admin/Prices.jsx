@@ -18,12 +18,12 @@ const SECTIONS = [
         label: 'Güzəşt (Günün hesabatı)',
         unit: 'dəq',
         step: 1,
-        hint: 'Zal və kino otağı seanslarında ilk saatdan sonra vaxt yarım saatla sayılır; hər yarım saatı bu qədər keçmək pulsuzdur. 10 dəq: 1s10d → 1 saat, 1s15d → 1.5 saat.',
+        hint: 'Zal və cinema otağı seanslarında ilk saatdan sonra vaxt yarım saatla sayılır; hər yarım saatı bu qədər keçmək pulsuzdur. 10 dəq: 1s10d → 1 saat, 1s15d → 1.5 saat.',
       },
     ],
   },
   {
-    title: 'Kino otağı',
+    title: 'Cinema otağı',
     icon: PiFilmSlateBold,
     note: 'Kiçik qrup: ilk saat + sonrakı saatlar. Böyük qrup: saatlıq qiymət + limitdən sonra hər nəfərə əlavə.',
     fields: [

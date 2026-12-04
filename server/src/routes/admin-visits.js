@@ -35,19 +35,19 @@ function assertNotFuture(date, field, label) {
   }
 }
 
-// Kino otağı: nəfər sayı otağın tutumundan çox olmamalıdır; otaq bir dənədir — eyni anda bir davam edən seans.
+// Cinema otağı: nəfər sayı otağın tutumundan çox olmamalıdır; otaq bir dənədir — eyni anda bir davam edən seans.
 async function assertRoom({ people, exceptId, checkBusy = true }) {
   const { room } = await getPricing()
   if (people > room.maxPeople) {
-    const message = `Kino otağına ən çox ${room.maxPeople} nəfər sığır.`
+    const message = `Cinema otağına ən çox ${room.maxPeople} nəfər sığır.`
     throw new HttpError(400, 'VALIDATION', message, { fields: { people: message } })
   }
   if (!checkBusy) return
   const busy = await prisma.visit.findFirst({ where: { kind: 'room', endedAt: null, ...(exceptId ? { id: { not: exceptId } } : {}) } })
-  if (busy) throw new HttpError(409, 'ROOM_BUSY', `Kino otağı məşğuldur — ${busy.name} adına seans davam edir.`)
+  if (busy) throw new HttpError(409, 'ROOM_BUSY', `Cinema otağı məşğuldur — ${busy.name} adına seans davam edir.`)
 }
 
-// Tələbə sayı nəfər sayından çox ola bilməz; kino otağında tələbə endirimi yoxdur (köhnə seanslar üçün)
+// Tələbə sayı nəfər sayından çox ola bilməz; cinema otağında tələbə endirimi yoxdur (köhnə seanslar üçün)
 function studentsFor({ kind, people, students }) {
   if (kind === 'room') return 0
   if (students > people) {
@@ -288,10 +288,11 @@ adminVisitsRouter.post('/visits', async (req, res) => {
 // Seansı bitir: indiki vaxtla, məbləğ cari qiymətlərlə hesablanır.
 // Ödəniş: paymentMethod — hamısı üçün; payments — { nəfərinId: "cash" | "card" } hər nəfərə ayrıca.
 adminVisitsRouter.post('/visits/:id/end', async (req, res) => {
-  const { paymentMethod, payments = {}, cashAmount, cashAmounts = {} } = visitEndSchema.parse(req.body ?? {})
+  const { paymentMethod, payments = {}, cashAmount, cashAmounts = {}, endedAt = new Date() } = visitEndSchema.parse(req.body ?? {})
   const visit = await findVisit(req.params.id)
   if (visit.endedAt) throw new HttpError(409, 'VISIT_ENDED', 'Bu seans artıq bitib.')
-  const { data, shares } = await closing(visit.startedAt, new Date(), visit)
+  assertNotFuture(endedAt, 'endedAt', 'Bitmə vaxtı')
+  const { data, shares } = await closing(visit.startedAt, endedAt, visit)
 
   if (!visit.persons.length) {
     if (!paymentMethod) throw new HttpError(400, 'VALIDATION', 'Ödəniş üsulunu seç: nağd və ya kart.', { fields: { paymentMethod: 'Ödəniş üsulunu seç.' } })
@@ -343,7 +344,7 @@ adminVisitsRouter.post('/visits/:id/persons/:personId/leave', async (req, res) =
   const { paymentMethod, cashAmount, leftAt = new Date() } = personLeaveSchema.parse(req.body ?? {})
   const visit = await findVisit(req.params.id)
   if (visit.endedAt) throw new HttpError(409, 'VISIT_ENDED', 'Bu seans artıq bitib.')
-  if (visit.kind === 'room') throw new HttpError(400, 'VALIDATION', 'Kino otağında nəfər ayrıca gedə bilməz.')
+  if (visit.kind === 'room') throw new HttpError(400, 'VALIDATION', 'Cinema otağında nəfər ayrıca gedə bilməz.')
   const index = visit.persons.findIndex((p) => p.id === req.params.personId)
   const person = visit.persons[index]
   if (!person) throw new HttpError(404, 'NOT_FOUND', 'Nəfər tapılmadı.')
@@ -386,7 +387,7 @@ adminVisitsRouter.patch('/visits/:id', async (req, res) => {
   if ((endedAt || paymentMethod || payments) && !visit.endedAt) {
     throw new HttpError(400, 'VALIDATION', 'Seansı bitirmək üçün "Bitir" düyməsini işlət.')
   }
-  // Davam edən seansın yeri (zal ↔ kino otağı) dəyişmir; bitmiş seansda səhv düzəltmək üçün olar
+  // Davam edən seansın yeri (zal ↔ cinema otağı) dəyişmir; bitmiş seansda səhv düzəltmək üçün olar
   if (kind && kind !== visit.kind && !visit.endedAt) {
     throw new HttpError(400, 'VALIDATION', 'Davam edən seansın yerini dəyişmək olmaz.', {
       fields: { kind: 'Davam edən seansın yerini dəyişmək olmaz.' },

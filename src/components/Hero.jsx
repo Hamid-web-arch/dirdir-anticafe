@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { PiMapPin, PiMapPinBold, PiFilmSlate, PiCoffee, PiDiceFive, PiChatCircleDotsBold } from 'react-icons/pi'
+import { PiMapPin, PiMapPinBold, PiFilmSlate, PiCoffee, PiDiceFive, PiChatCircleDotsBold, PiArrowUpRightBold } from 'react-icons/pi'
 import Reveal from './Reveal.jsx'
 import { business, visitUrl } from '../data/business.js'
 import { useI18n } from '../i18n/index.jsx'
@@ -47,13 +47,23 @@ export default function Hero() {
               <span className={`w-2 h-2 rounded-full ${status.open ? 'bg-brand-teal' : 'bg-brand-pink'}`} />
               {status.open ? t('hero.openNow', { time: status.closesAt }) : t('hero.closedNow', { time: status.opensAt })}
             </span>
-            <span className="inline-flex items-center gap-1 text-[0.8rem] md:text-[0.85rem] font-bold bg-card border border-ink/10 px-3 py-1.5 rounded-full">
+            {/* Ünvan — xəritədə yol (klikləmək olduğu görünsün: rəngli "Yol tap" və ox) */}
+            <a
+              href={business.mapUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="group inline-flex items-center gap-1 text-[0.8rem] md:text-[0.85rem] font-bold bg-card border border-ink/10 px-3 py-1.5 rounded-full hover:border-primary hover:shadow-sm transition-all"
+            >
               <PiMapPin size={14} /> {t('hero.location')}
-            </span>
+              <span className="text-ink/25 mx-0.5">·</span>
+              <span className="inline-flex items-center gap-0.5 text-primary group-hover:underline underline-offset-2">
+                {t('bar.directions')} <PiArrowUpRightBold size={12} />
+              </span>
+            </a>
           </div>
 
           <h1 className="font-display font-bold text-[2.2rem] sm:text-[3rem] lg:text-[3.6rem] leading-[1.06] mb-3 md:mb-4">
-            {t('hero.titleShortA', { price: money(pricing.hall.firstHour) })}{' '}
+            {t('hero.titleShortA', { price: pricing.hall.firstHour })}{' '}
             <span className="text-accent md:block">{t('hero.titleShortB')}</span>
           </h1>
           <p className="text-[1rem] md:text-[1.15rem] text-inkdim mb-5 md:mb-7">{t('hero.capLine', { cap: money(pricing.hall.cap) })}</p>
@@ -88,14 +98,6 @@ export default function Hero() {
               className="inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full font-bold text-[0.95rem] border-2 border-ink text-ink hover:bg-ink hover:text-bg active:scale-[0.98] transition-all"
             >
               {t('hero.ctaPrice')}
-            </a>
-            <a
-              href={business.mapUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-3.5 font-bold text-[0.95rem] text-inkdim hover:text-primary transition-colors"
-            >
-              <PiMapPinBold size={18} /> {t('bar.directions')}
             </a>
           </div>
         </Reveal>

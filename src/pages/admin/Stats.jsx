@@ -201,7 +201,7 @@ export default function AdminStats() {
 
           {data.totals.room > 0 && (
             <p className="text-[0.85rem] text-inkdim">
-              Gəlirin {money(data.totals.hall)}-i ümumi zaldan, {money(data.totals.room)}-i kino otağındandır.
+              Gəlirin {money(data.totals.hall)}-i ümumi zaldan, {money(data.totals.room)}-i cinema otağındandır.
             </p>
           )}
         </>

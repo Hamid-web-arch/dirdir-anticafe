@@ -28,7 +28,7 @@ const hasPromoCodes = apiEnabled || Object.keys(promoCodes).length > 0
 // Zalda bu saatdan sonra stop çek işə düşür (4 + 3 + 3 + 3 = 13 → 4 saat); yarım saata yuxarı yuvarlanır.
 const capHours = (hall) => Math.ceil((1 + (hall.cap - hall.firstHour) / hall.nextHour) * 2) / 2
 
-// Slayder hədləri: kino otağında nəfər həddi qiymətlərdəki otaq tutumudur.
+// Slayder hədləri: cinema otağında nəfər həddi qiymətlərdəki otaq tutumudur.
 const limitsFor = (mode, pricing) =>
   mode === 'room'
     ? { ...business.calculator.room, people: { ...business.calculator.room.people, max: pricing.room.maxPeople } }
@@ -120,7 +120,7 @@ export default function Calculator() {
 
   // WhatsApp-a hesablama ilə hazır mesaj (əməkdaş üçün həmişə azərbaycanca)
   const reserveLink = whatsappUrl(
-    `Salam! Rezerv etmək istəyirəm: ${mode === 'room' ? 'kino otağı' : 'ümumi zal'}, ${people} nəfər, ${hours} saat.` +
+    `Salam! Rezerv etmək istəyirəm: ${mode === 'room' ? 'cinema otağı' : 'ümumi zal'}, ${people} nəfər, ${hours} saat.` +
       (promo && promoPct > studentPct ? ` Promokod: ${promo.code}.` : studentPct ? ' Tələbəyəm.' : '') +
       ` Hesablayıcıda təxmini məbləğ: ${Math.round(total * 100) / 100}${currency}.`,
   )

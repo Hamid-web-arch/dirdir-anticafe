@@ -418,7 +418,7 @@ const visitStudents = z
   .min(0, 'Mənfi ola bilməz.')
   .max(50, 'Ən çox 50 nəfər.')
 
-const visitKind = z.enum(['hall', 'room'], { error: 'Seansın növünü seç: ümumi zal və ya kino otağı.' })
+const visitKind = z.enum(['hall', 'room'], { error: 'Seansın növünü seç: ümumi zal və ya cinema otağı.' })
 
 const visitTime = (label) => z.coerce.date({ error: `${label} düzgün deyil.` })
 
@@ -490,7 +490,7 @@ const personCash = z.record(z.string().min(1).max(40), cashPart)
 export const personLeaveSchema = z.object({ paymentMethod: paymentMethod.optional(), cashAmount: cashPart.optional(), leftAt: z.coerce.date().optional() })
 
 export const visitEndSchema = z
-  .object({ paymentMethod: paymentMethod.optional(), payments: personPayments.optional(), cashAmount: cashPart.optional(), cashAmounts: personCash.optional() })
+  .object({ paymentMethod: paymentMethod.optional(), payments: personPayments.optional(), cashAmount: cashPart.optional(), cashAmounts: personCash.optional(), endedAt: visitTime('Bitmə vaxtı').optional() })
   .refine((v) => v.paymentMethod || (v.payments && Object.keys(v.payments).length), {
     path: ['paymentMethod'],
     message: 'Ödəniş üsulunu seç: nağd və ya kart.',

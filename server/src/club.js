@@ -56,7 +56,7 @@ export const DEFAULT_CLUB = {
       minHours: 2, // endirim bu qədər saat oturanda aktiv olur
       benefits: [
         text('Qonaq statusunun bütün üstünlükləri'),
-        text('Ləğv olunan kino otağı rezervlərindən 1 saatı hədiyyə kimi götürmək imkanı'),
+        text('Ləğv olunan cinema otağı rezervlərindən 1 saatı hədiyyə kimi götürmək imkanı'),
         text('Xüsusi tədbir və kampaniyalara erkən giriş'),
       ],
       gifts: [text('1 saatlıq ümumi zal hədiyyəsi'), text('Ad günü üçün tort — DırDır-dan hədiyyə')],
@@ -77,7 +77,7 @@ export const DEFAULT_CLUB = {
         text('Xüsusi tədbirlərə dəvət'),
         text('Yeni xidmət və oyunları ilk sınamaq hüququ'),
       ],
-      gifts: [text('Hər ay 1 dəfə: 2 nəfərlik kino otağı, 2 saat pulsuz'), text('Xüsusi ad günü hədiyyəsi')],
+      gifts: [text('Hər ay 1 dəfə: 2 nəfərlik cinema otağı, 2 saat pulsuz'), text('Xüsusi ad günü hədiyyəsi')],
     },
   ],
 }
@@ -108,7 +108,7 @@ const tierSchema = z.object({
   color: z.enum(TIER_COLORS),
   minVisits: z.number({ error: 'Ziyarət həddini yaz.' }).int('Tam ədəd olmalıdır.').min(0).max(1000),
   hallPercent: percent('Zal endirimini'),
-  roomPercent: percent('Kino otağı endirimini'),
+  roomPercent: percent('Cinema otağı endirimini'),
   // Status endirimi seans bu qədər saat (hesablanan vaxt) olanda aktiv olur. Köhnə ayarlarda yoxdur — 2 saat.
   minHours: z
     .number({ error: 'Saatı yaz.' })

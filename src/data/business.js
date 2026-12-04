@@ -9,14 +9,14 @@ export const business = {
   // WhatsApp nömrəsi: yalnız rəqəmlər, ölkə kodu ilə, + olmadan (məs. '994501234567').
   // Boş qalsa, "Rezerv et" düymələri Instagram-a yönləndirir.
   whatsappNumber: '994775530305',
-  whatsappMessage: 'Salam! DırDır Anticafe-də kino otağını rezerv etmək istəyirəm. _Vaxt aralığı_ üçün otaq boşdurmu?',
+  whatsappMessage: 'Salam! DırDır Anticafe-də cinema otağını rezerv etmək istəyirəm. _Vaxt aralığı_ üçün otaq boşdurmu?',
   currency: '₼',
   // Standart qiymət cədvəli. Əsl qiymətlər admin paneldən dəyişir və serverdən gəlir (src/pricing/PricingContext.jsx);
   // bu cədvəl yalnız server cavab verənə qədər və ya backend qoşulmayanda işləyir. server/src/pricing.js ilə eyni olmalıdır.
   pricing: {
     // Ümumi zal: ilk saat + sonrakı hər saat; bir nəfər stop çekdən artıq ödəmir.
     hall: { firstHour: 4, nextHour: 3, cap: 13, graceMinutes: 10 },
-    // Kino otağı (maksimum maxPeople nəfər):
+    // Cinema otağı (maksimum maxPeople nəfər):
     // - smallGroup.maxPeople nəfərə qədər: ilk saat firstHour, sonrakı hər saat nextHour
     // - daha çox: saatı perHour; includedPeople nəfərdən sonra hər əlavə nəfər saatda +extraPerPerson
     room: {
@@ -32,7 +32,7 @@ export const business = {
   // Endirimlər toplanmır — tələbə endirimi ilə promokoddan hansı böyükdürsə, o tətbiq olunur.
   // Siyahı boş olanda hesablayıcıda promokod sahəsi görünmür.
   promoCodes: {},
-  // Hesablayıcıdakı slayderlərin hədləri (kino otağında nəfər həddi qiymətlərdəki otaq tutumundan gəlir)
+  // Hesablayıcıdakı slayderlərin hədləri (cinema otağında nəfər həddi qiymətlərdəki otaq tutumundan gəlir)
   calculator: {
     hall: { people: { min: 1, max: 20 }, hours: { min: 1, max: 12, step: 0.5 } },
     room: { people: { min: 1 }, hours: { min: 1, max: 12, step: 1 } },
@@ -58,7 +58,7 @@ export const whatsappUrl = (message) =>
 // Ekranda göstərmək üçün: "994775530305" → "+994 77 553 03 05"
 export const whatsappDisplay = business.whatsappNumber.replace(/^(\d{3})(\d{2})(\d{3})(\d{2})(\d{2})$/, '+$1 $2 $3 $4 $5')
 
-// "Rezerv et" linki (kino otağı mesajı ilə)
+// "Rezerv et" linki (cinema otağı mesajı ilə)
 export const reserveUrl = whatsappUrl(business.whatsappMessage)
 
 // Sponsorluq müraciəti üçün hazır mesaj

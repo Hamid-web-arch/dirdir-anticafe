@@ -1,11 +1,11 @@
 // Hədiyyə çarxının hədiyyəsinin hesaba təsiri — adından anlaşılır.
 // Serverdəki server/src/wheel.js → prizeEffect ilə eynidir — birini dəyişəndə o birini də dəyiş.
-// "15% endirim" → { kind: 'percent', value: 15 }; "Kino 25% endirim" → yalnız kino otağında;
+// "15% endirim" → { kind: 'percent', value: 15 }; "Kino 25% endirim" → yalnız cinema otağında;
 // "Pulsuz 30 dəq" / "Pulsuz 1 saat" → { kind: 'minutes', value: 30 | 60 } (zalda, ilk saatın qiyməti ilə);
 // qalanları (çay, desert…) → { kind: 'gift' } — hesaba təsir etmir, sadəcə verilir.
 export function prizeEffect(prize) {
   const text = String(prize?.az ?? '').toLowerCase()
-  const room = /kino/.test(text)
+  const room = /kino|cinema/.test(text)
   const percent = text.match(/(\d+(?:[.,]\d+)?)\s*%/)
   if (percent) return { kind: 'percent', value: Math.min(100, Number(percent[1].replace(',', '.'))), only: room ? 'room' : null }
   const minutes = text.match(/(\d+)\s*(dəq|deq|dəqiqə)/)
