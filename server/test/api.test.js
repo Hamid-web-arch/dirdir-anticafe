@@ -2028,6 +2028,10 @@ describe('Günün hesabatı — bir sifarişdə bir neçə nəfər', () => {
   // İki üzv: Aysel (Qonaq, 10%) və Kamal (Sakin, 15%) — statuslar admin tərəfindən verilir
   async function setup() {
     const adminToken = await createAdmin()
+    // Club proqramı çoxdan başlayıb: gecə yarısından sonra "2 saat əvvəl" başlayan sifariş dünənə düşür,
+    // proqramın başlama günü isə test bazasında "bu gün"dür — o ziyarət sayılmazdı (test saatdan asılı olardı)
+    const { body: clubBody } = await api.get('/api/admin/club').set(bearer(adminToken))
+    await api.put('/api/admin/club').set(bearer(adminToken)).send({ ...clubBody.club, startDay: '2020-01-01' })
     const aysel = (await register()).body
     const kamal = (await register({ email: 'kamal@mail.com', phone: '0551112233', firstName: 'Kamal' })).body
     await api.put(`/api/admin/club-members/${aysel.user.id}`).set(bearer(adminToken)).send({ tier: 'qonaq' })
