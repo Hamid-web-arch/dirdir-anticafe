@@ -196,27 +196,31 @@ export default {
 
   menu: {
     chip: 'Menyu',
-    title: 'Saat haqqına daxil olanlar',
-    text: 'Ən dəqiq və güncəl siyahı Instagram-dakı story highlight-larındadır.',
+    title: "Süfrəni yığ, hesabdan qorxma!",
+    text: "Nə istəyirsən, bas — süfrənə uçsun. Süfrədəkinə bassan, yeyərsən. Görək çeki qaldıra biləcəksən?",
+    nom: "Nəm-nəm!",
     items: [
       { title: 'Çay', note: 'İstədiyin qədər, limitsiz' },
       { title: 'Kofe', note: 'İstədiyin qədər, limitsiz' },
       { title: 'Şirniyyat', note: 'Limitsiz atışdırmalıq' },
       { title: 'Sərin içkilər', note: 'Limitsiz seçim' },
     ],
-    allIncluded: 'hamısı saat haqqına daxildir',
-  },
-
-  events: {
-    chip: 'Oyunlar & aktivlik',
-    title: 'Stolüstü oyun, kino, Dalgona şəkəri',
-    items: [
-      { title: 'Stolüstü oyun kolleksiyası', desc: 'İstədiyin qədər oyna, əlavə haqq yoxdur — saat haqqına daxildir.' },
-      { title: 'Cinema otağı', desc: 'Ayrıca cinema otağında rahat film izləmə imkanı.' },
-      { title: 'Squid Game Dalgona şəkəri', desc: 'Instagram profilində qeyd olunan xüsusi aktivlik — güncəl tarixlər üçün profilə bax.' },
-      { title: 'Rezervasiya', desc: 'Yer və qrup rezervasiyası üçün WhatsApp-a yazmaq kifayətdir.' },
+    allIncluded: "* Hamısı saat haqqına daxildir",
+    empty: "Süfrə boşdur — yuxarıdan nəsə seç!",
+    receipt: "yemək-içmək çeki",
+    total: "CƏMİ",
+    stamp: "LİMİTSİZ",
+    reset: "Süfrəni təmizlə",
+    // src/components/Menu.jsx → JOKE_AT ilə eyni sırada
+    jokes: [
+      "Hələ heç nə götürməmisən. Utanma 😊",
+      "Yaxşı başlanğıcdır!",
+      "Davam et, çek yerindən tərpənmir.",
+      "Rahat ol, burada hər şey limitsizdir!",
+      "Dostlarına da saxla 😄",
+      "Süfrədə yer qalmadı, çek isə yenə sıfırdır.",
+      "Tamam, sən qalib gəldin. Gəl, çayın hazırdır! 🏆",
     ],
-    note: 'Həftəlik tədbir cədvəli tez-tez yenilənir — ən dəqiq və güncəl proqram üçün Instagram story-lərinə baxın.',
   },
 
   contact: {
@@ -358,7 +362,23 @@ export default {
     yes: 'Bəli, sil',
     cancel: 'Ləğv et',
   },
+  poll: {
+    open: 'Səsverməni aç',
+    close: 'Bağla',
+    chip: 'Səsvermə',
+    until: 'Son vaxt: {date}',
+    vote: 'Səs ver',
+    thanks: 'Səsin qəbul olundu!',
+    total: { other: 'Cəmi {count} səs' },
+    mine: 'sənin səsin',
+    needAccount: 'Səsin sayılsın deyə hesabına daxil ol.',
+    onlyMembers: 'Yalnız hesabı olanlar səs verə bilər.',
+    next: 'Növbəti səsvermə',
+  },
+
   errors: {
+    POLL_CLOSED: 'Bu səsvermə bitib.',
+    POLL_VOTED: 'Bu səsvermədə artıq səs vermisən.',
     GOOGLE_INVALID: 'Google ilə giriş alınmadı — yenidən cəhd et.',
     GOOGLE_OFF: 'Google ilə giriş hələ qurulmayıb.',
     CODE_INVALID: 'Kod yanlışdır.',
@@ -495,7 +515,6 @@ export default {
     age: 'Yaş',
     howToPlay: 'Necə oynanılır',
     back: 'Bütün oyunlar',
-    allGames: 'Bütün oyunlara bax',
   },
 
   feedback: {

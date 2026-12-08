@@ -33,13 +33,17 @@ const MAX_UPLOAD = 10 * 1024 * 1024
 export default function AdminSlides() {
   const request = useAdminApi()
   const [slides, setSlides] = useState(null)
+  const [seconds, setSeconds] = useState(null)
   const [error, setError] = useState(null)
   const [editing, setEditing] = useState(null) // null | 'new' | slayd
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(() => {
     request('/admin/slides')
-      .then((d) => setSlides(d.slides))
+      .then((d) => {
+        setSlides(d.slides)
+        setSeconds(d.seconds)
+      })
       .catch(setError)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -88,6 +92,7 @@ export default function AdminSlides() {
           <PiPlusBold size={16} /> Yeni slayd
         </Button>
       </div>
+      {seconds !== null && <SlideSpeed seconds={seconds} onSaved={setSeconds} />}
       <ErrorBox error={error} />
       {slides === null ? (
         <Spinner />
@@ -284,6 +289,46 @@ function SlideForm({ slide, onDone }) {
         </Button>
         <Button onClick={onDone}>Ləğv et</Button>
       </div>
+    </form>
+  )
+}
+
+// Slaydlar neçə saniyədən bir dəyişsin
+function SlideSpeed({ seconds, onSaved }) {
+  const request = useAdminApi()
+  const [value, setValue] = useState(String(seconds))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const number = Number(value)
+  const valid = number >= 1 && number <= 60
+
+  const save = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      onSaved((await request('/admin/slides/settings', { method: 'PUT', body: { seconds: number } })).seconds)
+    } catch (err) {
+      setError(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={save} className={`${card} flex flex-col gap-3`}>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="w-full sm:w-[260px]">
+          <Label htmlFor="slide-seconds" hint="1–60 saniyə">
+            Slayd neçə saniyədən bir dəyişsin?
+          </Label>
+          <TextInput id="slide-seconds" type="number" min={1} max={60} step={0.5} value={value} onChange={(e) => setValue(e.target.value)} />
+        </div>
+        <Button type="submit" variant="dark" loading={busy} disabled={!valid || number === seconds}>
+          {number === seconds ? 'Yadda saxlanıb' : 'Yadda saxla'}
+        </Button>
+      </div>
+      <ErrorBox error={error} />
     </form>
   )
 }

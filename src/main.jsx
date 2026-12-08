@@ -7,7 +7,12 @@ import { I18nProvider } from './i18n/index.jsx'
 import { PricingProvider } from './pricing/PricingContext.jsx'
 import { ThemeProvider } from './theme/ThemeContext.jsx'
 import { ConfirmProvider } from './components/ConfirmDialog.jsx'
+import { applySavedFonts } from './lib/fonts.js'
+import { loadSite } from './lib/site.js'
 import './index.css'
+
+applySavedFonts()
+loadSite()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

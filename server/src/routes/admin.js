@@ -6,7 +6,7 @@ import { requirePermission } from '../permissions.js'
 import { HttpError } from '../middleware/error.js'
 import { processImage, rawImage, imageUrl } from '../images.js'
 import { TEAM_ORDER } from './competitions.js'
-import { publicSlide } from './slides.js'
+import { publicSlide, getSlideSeconds, saveSlideSeconds, slideSettingsSchema } from './slides.js'
 import { getPricing, savePricing, DEFAULT_PRICING } from '../pricing.js'
 import { getClub, clubStatuses } from '../club.js'
 import { memberStatus } from './club.js'
@@ -216,7 +216,14 @@ adminRouter.post('/images', rawImage, async (req, res) => {
 
 adminRouter.get('/slides', async (req, res) => {
   const slides = await prisma.slide.findMany({ orderBy: { position: 'asc' } })
-  res.json({ slides: slides.map((s) => publicSlide(s, { withBody: true })) })
+  res.json({ slides: slides.map((s) => publicSlide(s, { withBody: true })), seconds: await getSlideSeconds() })
+})
+
+// Slaydların dəyişmə müddəti
+adminRouter.put('/slides/settings', async (req, res) => {
+  const { seconds } = slideSettingsSchema.parse(req.body)
+  await saveSlideSeconds(seconds)
+  res.json({ seconds })
 })
 
 // Şəkil heç yerdə işlənmir (və ya yalnız `except` id-li slayd/oyunda işlənir)

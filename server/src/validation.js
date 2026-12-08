@@ -513,3 +513,20 @@ export const visitUpdateSchema = z.object({
   endedAt: visitTime('Bitmə vaxtı').optional(),
   note: visitNote.nullable().optional(),
 })
+
+// ---------- Səsvermə ----------
+const pollEnd = z.coerce
+  .date({ error: 'Tarixi düzgün yaz.' })
+  .refine((d) => d > new Date(), 'Bitmə vaxtı gələcəkdə olmalıdır.')
+
+export const pollCreateSchema = z.object({
+  question: localized(160, 'Sualı'),
+  options: z
+    .array(localized(80, 'Variantı'))
+    .min(2, 'Ən azı 2 variant yaz.')
+    .max(8, 'Ən çox 8 variant ola bilər.')
+    .refine((list) => new Set(list.map((o) => o.az.toLowerCase())).size === list.length, 'Eyni variant iki dəfə yazılıb.'),
+  endsAt: pollEnd.nullable().default(null),
+})
+export const pollUpdateSchema = z.object({ active: z.boolean() })
+export const pollVoteSchema = z.object({ optionId: z.string().min(1).max(40) })

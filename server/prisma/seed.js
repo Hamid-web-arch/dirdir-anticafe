@@ -55,7 +55,7 @@ async function seedAdmin() {
 const DEFAULT_SLIDES = [
   {
     file: 'cinema.webp',
-    link: '/#events',
+    link: '/#pricing',
     title: { az: 'Kino otağı', en: 'Cinema room', ru: 'Кинозал' },
     desc: {
       az: 'Ayrıca otaqda, böyük ekranda film izlə — çay, kofe və şirniyyat da yanında.',

@@ -57,17 +57,16 @@ export default function Contact() {
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
               title={t('contact.mapTitle')}
+              tabIndex={-1}
               // Google koordinatla açılan xəritənin yuxarısında boş "məkan məlumatı" qutusu göstərir —
               // xəritəni 90px yuxarı sürüşdürüb o qutunu çərçivədən kənarda saxlayırıq.
               className="absolute left-0 -top-[90px] w-full h-[calc(100%+90px)] border-0"
             />
-            <a
-              href={business.mapUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="absolute top-4 right-4 inline-flex items-center gap-1.5 bg-card/95 backdrop-blur text-ink text-[0.82rem] font-bold px-3.5 py-2 rounded-full shadow-md border border-ink/10 hover:bg-accent hover:text-white transition-colors"
-            >
-              <PiMapPin size={15} /> {t('contact.openMaps')}
+            {/* Xəritənin hər yerinə basanda Google Maps açılır */}
+            <a href={business.mapUrl} target="_blank" rel="noreferrer" className="group absolute inset-0 rounded-[20px]">
+              <span className="absolute top-4 right-4 inline-flex items-center gap-1.5 bg-card/95 backdrop-blur text-ink text-[0.82rem] font-bold px-3.5 py-2 rounded-full shadow-md border border-ink/10 group-hover:bg-accent group-hover:text-white transition-colors">
+                <PiMapPin size={15} /> {t('contact.openMaps')}
+              </span>
             </a>
           </div>
         </Reveal>

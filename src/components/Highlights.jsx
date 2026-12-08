@@ -5,8 +5,11 @@ import Reveal from './Reveal.jsx'
 import { api, apiEnabled, assetUrl } from '../lib/api.js'
 import { useI18n } from '../i18n/index.jsx'
 
-const AUTOPLAY_MS = 2000
+const DEFAULT_SECONDS = 3 // slaydın dəyişmə müddəti; əsl dəyər admin paneldən (Slider) gəlir
 const SWIPE_PX = 40
+// Server cavab verməsə (məs. yenidən başlayır) bölmə dərhal gizlənmir — bir neçə dəfə yenidən cəhd edilir
+const RETRY_MS = 4000
+const MAX_TRIES = 10
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -15,12 +18,29 @@ const prefersReducedMotion = () =>
 export default function Highlights() {
   const { t } = useI18n()
   const [slides, setSlides] = useState(null) // null = yüklənir
+  const [seconds, setSeconds] = useState(DEFAULT_SECONDS)
 
   useEffect(() => {
-    if (!apiEnabled) return setSlides([])
-    api('/slides')
-      .then((d) => setSlides(d.slides))
-      .catch(() => setSlides([]))
+    if (!apiEnabled) return void setSlides([])
+    let stopped = false
+    let timer
+    const load = (attempt) =>
+      api('/slides')
+        .then((d) => {
+          if (stopped) return
+          setSeconds(d.seconds ?? DEFAULT_SECONDS)
+          setSlides(d.slides)
+        })
+        .catch(() => {
+          if (stopped) return
+          if (attempt < MAX_TRIES) timer = setTimeout(() => load(attempt + 1), RETRY_MS)
+          else setSlides([])
+        })
+    load(1)
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+    }
   }, [])
 
   if (slides && slides.length === 0) return null
@@ -32,7 +52,7 @@ export default function Highlights() {
           <h2 className="font-display font-bold text-[1.9rem] md:text-[2.5rem]">{t('highlights.title')}</h2>
         </Reveal>
         {slides ? (
-          <Carousel slides={slides} />
+          <Carousel slides={slides} autoplayMs={seconds * 1000} />
         ) : (
           <div className="rounded-[28px] border border-ink/10 bg-card animate-pulse aspect-[4/3] sm:aspect-auto sm:h-[460px] lg:h-[520px]" />
         )}
@@ -41,7 +61,7 @@ export default function Highlights() {
   )
 }
 
-function Carousel({ slides }) {
+function Carousel({ slides, autoplayMs }) {
   const { t, pick } = useI18n()
   const [index, setIndex] = useState(0)
   // İstifadəçi slaydı özü dəyişən kimi avtomatik keçid birdəfəlik dayanır.
@@ -52,9 +72,9 @@ function Carousel({ slides }) {
   // Hər slayd üçün taymer yenidən başlayır ki, nöqtədəki dolma zolağı ilə eyni vaxtda bitsin.
   useEffect(() => {
     if (!autoplay) return
-    const id = setTimeout(() => setIndex((i) => (i + 1) % count), AUTOPLAY_MS)
+    const id = setTimeout(() => setIndex((i) => (i + 1) % count), autoplayMs)
     return () => clearTimeout(id)
-  }, [autoplay, index, count])
+  }, [autoplay, index, count, autoplayMs])
 
   const goTo = (i) => {
     setAutoplay(false)
@@ -125,7 +145,7 @@ function Carousel({ slides }) {
                 <span
                   key={index}
                   className={`absolute inset-y-0 left-0 rounded-full bg-primary ${autoplay ? 'animate-progress' : 'w-full'}`}
-                  style={autoplay ? { animationDuration: `${AUTOPLAY_MS}ms` } : undefined}
+                  style={autoplay ? { animationDuration: `${autoplayMs}ms` } : undefined}
                 />
               )}
             </button>
@@ -157,7 +177,7 @@ function Slide({ slide, title, desc, active, position, number }) {
         {/* "Ətraflı": admin mətn yazıbsa slaydın öz səhifəsi, yoxdursa (varsa) link */}
         {(slide.hasDetails || slide.link) && (
           <div className="mt-2">
-            <DetailsLink to={slide.hasDetails ? `/neler-var/${slide.id}` : slide.link} tabIndex={active ? 0 : -1} />
+            <DetailsLink to={slide.hasDetails ? `/neler-var/${slide.id}` : slide.link === '/#events' ? '/#pricing' : slide.link /* köhnə "Oyunlar & aktivlik" bölməsi silinib */} tabIndex={active ? 0 : -1} />
           </div>
         )}
       </div>

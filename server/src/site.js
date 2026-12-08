@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { prisma } from './db.js'
 import { imageUrl } from './images.js'
 import { SITE_IMAGE_KEYS } from './validation.js'
@@ -21,4 +22,24 @@ export async function getSiteImages() {
   const byKey = Object.fromEntries(rows.map((r) => [r.key, r.value]))
   // Şəkil qoyulmayıbsa null — sayt öz standart şəklini göstərir
   return Object.fromEntries(SITE_IMAGE_KEYS.map((k) => [k, imageUrl(byKey[siteImageSettingKey(k)] ?? null)]))
+}
+
+// Saytın şriftləri: başlıq və mətn üçün ayrıca. Açarlar src/lib/fonts.js ilə eynidir.
+const FONTS = ['fredoka', 'inter', 'nunito', 'comfortaa', 'shantell', 'playpen', 'balsamiq', 'pangolin', 'alternates', 'unbounded', 'pacifico']
+const DEFAULT_FONTS = { display: 'fredoka', body: 'inter' }
+export const fontsSchema = z.object({ display: z.enum(FONTS), body: z.enum(FONTS) })
+
+export async function getFonts() {
+  const rows = await prisma.appSetting.findMany({ where: { key: { in: ['font.display', 'font.body'] } } })
+  const saved = Object.fromEntries(rows.filter((r) => FONTS.includes(r.value)).map((r) => [r.key.slice(5), r.value]))
+  return { ...DEFAULT_FONTS, ...saved }
+}
+
+export async function saveFonts(fonts) {
+  await prisma.$transaction(
+    Object.entries(fonts).map(([role, value]) =>
+      prisma.appSetting.upsert({ where: { key: `font.${role}` }, create: { key: `font.${role}`, value }, update: { value } }),
+    ),
+  )
+  return getFonts()
 }

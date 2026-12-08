@@ -4,6 +4,7 @@ import defaultImage from '../../assets/upper-hal.jpeg'
 import { assetUrl } from '../../lib/api.js'
 import { setSiteImagesCache, setHeroVideoCache } from '../../lib/site.js'
 import { useAdminApi, card, Button, ErrorBox, Spinner } from './ui.jsx'
+import FontPicker from './FontPicker.jsx'
 import { useConfirm } from '../../components/ConfirmDialog.jsx'
 
 const MAX_UPLOAD = 10 * 1024 * 1024
@@ -36,6 +37,7 @@ export default function AdminAppearance() {
 
   return (
     <div className="flex flex-col gap-4">
+      <FontPicker />
       <HeroVideoSlot />
       <p className="text-inkdim">Giriş və qeydiyyat səhifələrinin sol tərəfindəki şəkil. Şəkil qoyulmasa, standart foto göstərilir.</p>
       <ErrorBox error={error} />

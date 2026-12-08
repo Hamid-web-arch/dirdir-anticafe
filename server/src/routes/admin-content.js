@@ -5,7 +5,7 @@ import { HttpError } from '../middleware/error.js'
 import { requirePermission } from '../permissions.js'
 import { processImage, rawImage } from '../images.js'
 import { publicGame } from './games.js'
-import { getSiteImages, siteImageSettingKey, getHeroVideo, HERO_VIDEO_KEY } from '../site.js'
+import { getSiteImages, siteImageSettingKey, getHeroVideo, HERO_VIDEO_KEY, getFonts, saveFonts, fontsSchema } from '../site.js'
 import { rawVideo, checkVideo } from '../videos.js'
 import { emailConfigured, sendMail } from '../mail.js'
 import {
@@ -153,6 +153,18 @@ adminContentRouter.delete('/site-images/:key', async (req, res) => {
     await tx.image.deleteMany({ where: { id: old.value } })
   })
   res.json({ images: await getSiteImages() })
+})
+
+// ---------- Saytın şriftləri ----------
+
+adminContentRouter.use('/fonts', requirePermission('gorunus'))
+
+adminContentRouter.get('/fonts', async (req, res) => {
+  res.json({ fonts: await getFonts() })
+})
+
+adminContentRouter.put('/fonts', async (req, res) => {
+  res.json({ fonts: await saveFonts(fontsSchema.parse(req.body)) })
 })
 
 // ---------- Ana səhifənin fon videosu ----------

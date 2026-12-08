@@ -12,9 +12,10 @@ import { promoRouter } from './routes/promo.js'
 import { getPricing } from './pricing.js'
 import { gamesRouter } from './routes/games.js'
 import { adminContentRouter } from './routes/admin-content.js'
-import { getSiteImages, getHeroVideo } from './site.js'
+import { getSiteImages, getHeroVideo, getFonts } from './site.js'
 import { serveVideo } from './videos.js'
 import { wheelRouter, adminWheelRouter } from './routes/wheel.js'
+import { pollsRouter, adminPollsRouter } from './routes/polls.js'
 import { clubRouter, adminClubRouter } from './routes/club.js'
 import { optionalAuth } from './auth.js'
 import { feedbackSchema } from './validation.js'
@@ -98,8 +99,8 @@ export function createApp() {
 
   // Admin paneldən dəyişən şəkillər (giriş / qeydiyyat)
   app.get('/api/site', async (req, res) => {
-    const [images, heroVideo] = await Promise.all([getSiteImages(), getHeroVideo()])
-    res.json({ images, heroVideo })
+    const [images, heroVideo, fonts] = await Promise.all([getSiteImages(), getHeroVideo(), getFonts()])
+    res.json({ images, heroVideo, fonts })
   })
 
   // Rəy və təkliflər — hər kəs yaza bilər; daxil olubsa, kimin yazdığı da saxlanır
@@ -121,6 +122,8 @@ export function createApp() {
   app.use('/api/admin', adminAdminsRouter)
   app.use('/api/admin', adminStatsRouter)
   app.use('/api/wheel', wheelRouter)
+  app.use('/api/polls', pollsRouter)
+  app.use('/api/admin', adminPollsRouter)
   app.use('/api/club', clubRouter)
   app.use('/api/admin', adminClubRouter)
   app.use('/api/admin', adminWheelRouter)

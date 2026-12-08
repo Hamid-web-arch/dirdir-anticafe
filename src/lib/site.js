@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, apiEnabled, assetUrl } from './api.js'
+import { applyFonts } from './fonts.js'
 
 // Admin paneldən dəyişən sayt məzmunu: şəkillər (giriş / qeydiyyat) və ana səhifənin fon videosu.
 // Bir dəfə yüklənir, səhifələr arasında yaddaşda qalır.
@@ -9,10 +10,16 @@ const listeners = new Set()
 
 function load() {
   pending ??= api('/site')
-    .then((site) => (cache = { images: site.images ?? {}, heroVideo: site.heroVideo ?? null }))
+    .then((site) => {
+      if (site.fonts) applyFonts(site.fonts)
+      return (cache = { images: site.images ?? {}, heroVideo: site.heroVideo ?? null })
+    })
     .catch(() => (cache = { images: {}, heroVideo: null }))
   return pending
 }
+
+// Hər səhifədə (admin panel də) şriftlər tətbiq olunsun — main.jsx çağırır
+export const loadSite = () => apiEnabled && load()
 
 function update(next) {
   cache = { ...(cache ?? { images: {}, heroVideo: null }), ...next }

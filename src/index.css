@@ -574,3 +574,16 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Menyu çeki: yuxarı və aşağı kənarı dişli kağız */
+.receipt {
+  --t: 8px;
+  clip-path: polygon(
+    0 var(--t), 5% 0, 10% var(--t), 15% 0, 20% var(--t), 25% 0, 30% var(--t), 35% 0, 40% var(--t), 45% 0, 50% var(--t),
+    55% 0, 60% var(--t), 65% 0, 70% var(--t), 75% 0, 80% var(--t), 85% 0, 90% var(--t), 95% 0, 100% var(--t),
+    100% calc(100% - var(--t)), 95% 100%, 90% calc(100% - var(--t)), 85% 100%, 80% calc(100% - var(--t)), 75% 100%,
+    70% calc(100% - var(--t)), 65% 100%, 60% calc(100% - var(--t)), 55% 100%, 50% calc(100% - var(--t)), 45% 100%,
+    40% calc(100% - var(--t)), 35% 100%, 30% calc(100% - var(--t)), 25% 100%, 20% calc(100% - var(--t)), 15% 100%,
+    10% calc(100% - var(--t)), 5% 100%, 0 calc(100% - var(--t))
+  );
+}

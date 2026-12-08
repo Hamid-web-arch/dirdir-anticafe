@@ -192,27 +192,31 @@ export default {
 
   menu: {
     chip: 'Menu',
-    title: "What's included in the hourly price",
-    text: 'The most accurate, up-to-date list is in our Instagram story highlights.',
+    title: "Fill your table, fear no bill!",
+    text: "Tap anything to send it flying to your table, then tap it there to eat it. Think you can make the bill go up?",
+    nom: "Yum!",
     items: [
       { title: 'Tea', note: 'As much as you like' },
       { title: 'Coffee', note: 'As much as you like' },
       { title: 'Sweets', note: 'Unlimited snacks' },
       { title: 'Soft drinks', note: 'Unlimited choice' },
     ],
-    allIncluded: 'all included in the hourly price',
-  },
-
-  events: {
-    chip: 'Games & activities',
-    title: 'Board games, movies, Dalgona candy',
-    items: [
-      { title: 'Board game collection', desc: 'Play as much as you want, no extra charge — it is included in the hourly price.' },
-      { title: 'Cinema room', desc: 'Watch a film in comfort in a separate cinema room.' },
-      { title: 'Squid Game Dalgona candy', desc: 'A special activity featured on our Instagram — check the profile for current dates.' },
-      { title: 'Reservations', desc: 'Just message us on WhatsApp to book a spot or a group table.' },
+    allIncluded: "* All included in the hourly price",
+    empty: "Your table is empty — pick something above!",
+    receipt: "food & drinks bill",
+    total: "TOTAL",
+    stamp: "UNLIMITED",
+    reset: "Clear the table",
+    // src/components/Menu.jsx → JOKE_AT ilə eyni sırada
+    jokes: [
+      "You haven't taken anything yet. Don't be shy 😊",
+      "Good start!",
+      "Keep going, the bill isn't moving.",
+      "Relax, everything here is unlimited!",
+      "Save some for your friends 😄",
+      "No room left on the table, and the bill is still zero.",
+      "OK, you win. Come over, your tea is ready! 🏆",
     ],
-    note: 'The weekly events schedule changes often — check our Instagram stories for the latest programme.',
   },
 
   contact: {
@@ -354,7 +358,23 @@ export default {
     yes: 'Yes, delete',
     cancel: 'Cancel',
   },
+  poll: {
+    open: 'Open the poll',
+    close: 'Close',
+    chip: 'Poll',
+    until: 'Ends: {date}',
+    vote: 'Vote',
+    thanks: 'Your vote is in!',
+    total: { one: '{count} vote in total', other: '{count} votes in total' },
+    mine: 'your vote',
+    needAccount: 'Log in so your vote counts.',
+    onlyMembers: 'Only people with an account can vote.',
+    next: 'Next poll',
+  },
+
   errors: {
+    POLL_CLOSED: 'This poll has ended.',
+    POLL_VOTED: 'You have already voted in this poll.',
     GOOGLE_INVALID: 'Google sign-in failed — please try again.',
     GOOGLE_OFF: 'Google sign-in is not set up yet.',
     CODE_INVALID: 'The code is wrong.',
@@ -490,7 +510,6 @@ export default {
     age: 'Age',
     howToPlay: 'How to play',
     back: 'All games',
-    allGames: 'See all games',
   },
 
   feedback: {

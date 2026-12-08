@@ -4,6 +4,7 @@ import Navbar from './components/Navbar.jsx'
 import Footer from './components/Footer.jsx'
 import MobileActionBar from './components/MobileActionBar.jsx'
 import GiftWheel from './components/GiftWheel.jsx'
+import PollWidget from './components/PollWidget.jsx'
 import ScrollToTop from './components/ScrollToTop.jsx'
 import Home from './pages/Home.jsx'
 import Arena from './pages/Arena.jsx'
@@ -35,6 +36,7 @@ const AdminStats = lazy(() => import('./pages/admin/Stats.jsx'))
 const AdminProfile = lazy(() => import('./pages/admin/Profile.jsx'))
 const AdminDailyReport = lazy(() => import('./pages/admin/DailyReport.jsx'))
 const AdminWheel = lazy(() => import('./pages/admin/Wheel.jsx'))
+const AdminPolls = lazy(() => import('./pages/admin/Polls.jsx'))
 const AdminClub = lazy(() => import('./pages/admin/Club.jsx'))
 
 export default function App() {
@@ -82,6 +84,7 @@ export default function App() {
               <Route path="adminler" element={<AdminAdmins />} />
               <Route path="statistika" element={<AdminStats />} />
               <Route path="carx" element={<AdminWheel />} />
+              <Route path="sesverme" element={<AdminPolls />} />
               <Route path="club" element={<AdminClub />} />
               <Route path="profil" element={<AdminProfile />} />
             </Route>
@@ -94,6 +97,7 @@ export default function App() {
           <Footer />
           <MobileActionBar />
           <GiftWheel />
+          <PollWidget />
         </>
       )}
     </div>

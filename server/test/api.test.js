@@ -2439,3 +2439,87 @@ describe('keçmiş günə unudulmuş sifariş', () => {
     assert.deepEqual([ok.body.visit.minutes, ok.body.visit.amount], [120, 7])
   })
 })
+
+describe('səsvermə', () => {
+  const L = (az) => ({ az, en: '', ru: '' })
+  const body = { question: L('Hansı film?'), options: [L('A'), L('B')] }
+  const create = async (token, extra = {}) =>
+    (await api.post('/api/admin/polls').set(bearer(token)).send({ ...body, ...extra })).body.poll
+
+  it('yalnız hesabı olan, yalnız bir dəfə səs verir; nəticəni səs verən görür', async () => {
+    const admin = await createAdmin()
+    const poll = await create(admin)
+    const [a, b] = poll.options
+    const vote = (optionId) => api.post(`/api/polls/${poll.id}/vote`).send({ optionId })
+
+    const anon = await vote(a.id)
+    assert.deepEqual([anon.status, anon.body.error.code], [401, 'AUTH_REQUIRED'])
+    const before = (await api.get('/api/polls')).body.polls[0]
+    assert.deepEqual([before.total, before.options[0].votes, before.myOptionId], [null, null, null])
+
+    const [u1, u2] = await registerMany(2)
+    const ok = await vote(a.id).set(bearer(u1.token))
+    assert.equal(ok.status, 201, JSON.stringify(ok.body))
+    assert.deepEqual([ok.body.poll.total, ok.body.poll.options[0].votes, ok.body.poll.myOptionId], [1, 1, a.id])
+    const again = await vote(b.id).set(bearer(u1.token))
+    assert.deepEqual([again.status, again.body.error.code], [409, 'POLL_VOTED'])
+    assert.equal((await vote('yoxdur').set(bearer(u2.token))).status, 400)
+    // Eyni anda iki sorğu — yenə bir səs
+    const both = await Promise.all([vote(b.id).set(bearer(u2.token)), vote(b.id).set(bearer(u2.token))])
+    assert.deepEqual(both.map((r) => r.status).sort(), [201, 409])
+
+    const mine = (await api.get('/api/polls').set(bearer(u1.token))).body.polls[0]
+    assert.deepEqual([mine.myOptionId, mine.total], [a.id, 2])
+  })
+
+  it('söndürülən və vaxtı bitən səsvermə görünmür və səs qəbul etmir', async () => {
+    const admin = await createAdmin()
+    const off = await create(admin)
+    const ended = await create(admin, { endsAt: new Date(Date.now() + 60_000).toISOString() })
+    await api.patch(`/api/admin/polls/${off.id}`).set(bearer(admin)).send({ active: false })
+    await ctx.prisma.poll.update({ where: { id: ended.id }, data: { endsAt: new Date(Date.now() - 1000) } })
+    assert.deepEqual((await api.get('/api/polls')).body.polls, [])
+    const [u] = await registerMany(1)
+    for (const p of [off, ended]) {
+      const res = await api.post(`/api/polls/${p.id}/vote`).set(bearer(u.token)).send({ optionId: p.options[0].id })
+      assert.equal(res.body.error.code, 'POLL_CLOSED')
+    }
+    assert.equal((await api.delete(`/api/admin/polls/${off.id}`).set(bearer(admin))).status, 204)
+  })
+
+  it('yalnız icazəli admin yaradır; yanlış məlumat qəbul olunmur', async () => {
+    const admin = await createAdmin()
+    const [u] = await registerMany(1)
+    assert.equal((await api.post('/api/admin/polls').set(bearer(u.token)).send(body)).status, 403)
+    await ctx.prisma.user.update({ where: { id: u.user.id }, data: { role: 'ADMIN', permissions: ['reyler'] } })
+    assert.equal((await api.get('/api/admin/polls').set(bearer(u.token))).status, 403)
+    for (const bad of [{ options: [L('A')] }, { options: [L('A'), L('a')] }, { endsAt: '2020-01-01T00:00:00Z' }]) {
+      assert.equal((await api.post('/api/admin/polls').set(bearer(admin)).send({ ...body, ...bad })).status, 400)
+    }
+  })
+})
+
+describe('saytın şriftləri', () => {
+  it('admin dəyişir, sayt görür; naməlum şrift qəbul olunmur', async () => {
+    const admin = await createAdmin()
+    assert.deepEqual((await api.get('/api/site')).body.fonts, { display: 'fredoka', body: 'inter' })
+    const fonts = { display: 'shantell', body: 'nunito' }
+    assert.deepEqual((await api.put('/api/admin/fonts').set(bearer(admin)).send(fonts)).body.fonts, fonts)
+    assert.deepEqual((await api.get('/api/site')).body.fonts, fonts)
+    assert.equal((await api.put('/api/admin/fonts').set(bearer(admin)).send({ ...fonts, body: 'x' })).status, 400)
+    const [u] = await registerMany(1)
+    assert.equal((await api.put('/api/admin/fonts').set(bearer(u.token)).send(fonts)).status, 403)
+  })
+})
+
+describe('slayderin müddəti', () => {
+  it('standart 3 saniyədir; admin dəyişir', async () => {
+    const admin = await createAdmin()
+    const save = (seconds) => api.put('/api/admin/slides/settings').set(bearer(admin)).send({ seconds })
+    assert.equal((await api.get('/api/slides')).body.seconds, 3)
+    assert.equal((await save(7.5)).status, 200)
+    assert.equal((await api.get('/api/slides')).body.seconds, 7.5)
+    assert.equal((await api.get('/api/admin/slides').set(bearer(admin))).body.seconds, 7.5)
+    for (const bad of [0, 61, 'x']) assert.equal((await save(bad)).status, 400)
+  })
+})

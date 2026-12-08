@@ -16,6 +16,7 @@ export const ADMIN_PERMISSIONS = [
   'slider', // Slider
   'gorunus', // Görünüş
   'carx', // Hədiyyə çarxı (hədiyyələr, müddət, qazananlar)
+  'sesverme', // Səsvermə
   'club', // DırDır Club (statuslar, endirimlər, hədiyyələr)
 ]
 

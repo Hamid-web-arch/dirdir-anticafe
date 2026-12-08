@@ -1,6 +1,4 @@
-// Biznes məlumatları: qiymətlər, əlaqə, ikonlar. Saytdakı mətnlər (3 dildə) src/i18n/*.js-dədir.
-
-import { PiDiceFive, PiFilmSlate, PiCookie, PiCalendarBlank, PiTeaBag, PiCoffee, PiPintGlass } from 'react-icons/pi'
+// Biznes məlumatları: qiymətlər, əlaqə. Saytdakı mətnlər (3 dildə) src/i18n/*.js-dədir.
 
 export const business = {
   name: 'DırDır Anticafe',
@@ -42,10 +40,6 @@ export const business = {
     // Yalnız koordinat verəndə Google dəqiq yerə qırmızı nişan qoyur
     'https://maps.google.com/maps?q=40.3705961,49.8420727&z=17&output=embed',
   mapUrl: 'https://maps.app.goo.gl/ELRPJtAMzjBzA2yH9',
-  // Mətnlər: src/i18n/*.js → events.items (eyni sıra ilə)
-  amenityIcons: [PiDiceFive, PiFilmSlate, PiCookie, PiCalendarBlank],
-  // Mətnlər: src/i18n/*.js → menu.items (eyni sıra ilə)
-  menuIcons: [PiTeaBag, PiCoffee, PiCookie, PiPintGlass],
   // "Nələr var?" slayderi artıq bazadadır — admin paneldən idarə olunur.
 }
 
