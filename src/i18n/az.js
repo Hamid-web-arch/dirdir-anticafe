@@ -505,6 +505,7 @@ export default {
     backHome: 'Ana səhifəyə qayıt',
     question: "Sualın var? Bizə yaz, ətraflı danışaq.",
     ask: "WhatsApp-da yaz",
+    more: "Daha çox",
   },
 
   games: {

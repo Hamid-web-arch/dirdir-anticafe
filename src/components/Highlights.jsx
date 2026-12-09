@@ -174,9 +174,9 @@ function Slide({ slide, title, desc, active, position, number }) {
         <span className="font-display font-bold text-[0.95rem] text-primary">{number}</span>
         <h3 className="font-display font-bold text-[1.6rem] sm:text-[2rem] lg:text-[2.4rem] leading-tight">{title}</h3>
         {desc && <p className="text-inkdim text-[0.95rem] sm:text-[1.03rem] max-w-[40ch]">{desc}</p>}
-        {/* "Ətraflı bax" hər slaydda var: admin mətn yazıbsa və ya link qoymayıbsa — slaydın öz səhifəsi, yoxsa link */}
+        {/* "Ətraflı bax" həmişə slaydın öz səhifəsini açır (admin link qoyubsa, o səhifədə ayrıca düymədir) */}
         <div className="mt-2">
-          <DetailsLink to={slideTarget(slide)} tabIndex={active ? 0 : -1} />
+          <DetailsLink to={`/neler-var/${slide.id}`} tabIndex={active ? 0 : -1} />
         </div>
       </div>
     </div>
@@ -205,11 +205,6 @@ function SlideMedia({ src, fit, alt }) {
   }
 
   return <img src={src} alt={alt} onError={() => setBroken(true)} className="absolute inset-0 w-full h-full object-cover" />
-}
-
-function slideTarget(slide) {
-  if (slide.hasDetails || !slide.link) return `/neler-var/${slide.id}`
-  return slide.link === '/#events' ? '/#pricing' : slide.link // köhnə "Oyunlar & aktivlik" bölməsi silinib
 }
 
 function DetailsLink({ to, tabIndex }) {

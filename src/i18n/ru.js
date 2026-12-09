@@ -505,6 +505,7 @@ export default {
     backHome: 'На главную',
     question: "Есть вопрос? Напиши нам — расскажем подробнее.",
     ask: "Написать в WhatsApp",
+    more: "Ещё",
   },
 
   games: {

@@ -266,7 +266,7 @@ function SlideForm({ slide, onDone }) {
           </div>
           <div>
             <Label htmlFor="s-link" hint="istəyə görə">
-              "Ətraflı bax" linki
+              Əlavə link
             </Label>
             <TextInput
               id="s-link"
@@ -275,7 +275,7 @@ function SlideForm({ slide, onDone }) {
               placeholder="/arena, /#menu və ya https://…"
               error={error?.fields?.link}
             />
-            <p className="text-[0.78rem] text-inkdim mt-1">Ətraflı mətn boş olanda düymə slaydın səhifəsi əvəzinə bu linkə aparır.</p>
+            <p className="text-[0.78rem] text-inkdim mt-1">Slaydın ətraflı səhifəsində əlavə düymə kimi görünür.</p>
           </div>
           <Checkbox checked={form.active} onChange={set('active')}>
             Saytda göstər

@@ -1,5 +1,5 @@
-import { useParams } from 'react-router-dom'
-import { PiWhatsappLogoBold } from 'react-icons/pi'
+import { Link, useParams } from 'react-router-dom'
+import { PiWhatsappLogoBold, PiArrowRightBold } from 'react-icons/pi'
 import { supportUrl } from '../data/business.js'
 import DetailPage, { useApiItem, DetailImage, RichText } from '../components/DetailPage.jsx'
 import { useI18n } from '../i18n/index.jsx'
@@ -33,6 +33,7 @@ export default function SlideDetails() {
           <h1 className="font-display font-bold text-[2rem] sm:text-[2.6rem] leading-tight mb-3">{pick(slide.title)}</h1>
           {pick(slide.desc) && <p className="text-inkdim text-[1.1rem] mb-6">{pick(slide.desc)}</p>}
           <RichText text={pick(slide.body)} />
+          {slide.link && <MoreLink to={slide.link === '/#events' ? '/#pricing' : slide.link /* köhnə bölmə silinib */} label={t('pages.more')} />}
           {/* Ətraflı mətn hələ yazılmayıbsa da səhifə boş qalmasın — sualı WhatsApp-a */}
           <div className="mt-8 flex flex-wrap items-center gap-3 rounded-[20px] bg-brand-teal-soft px-5 py-4">
             <p className="flex-1 min-w-[200px] font-semibold">{t('pages.question')}</p>
@@ -48,5 +49,25 @@ export default function SlideDetails() {
         </article>
       )}
     />
+  )
+}
+
+// Admin slayda link qoyubsa (məs. /#menu, /arena və ya başqa sayt)
+function MoreLink({ to, label }) {
+  const className =
+    'inline-flex items-center gap-2 mt-6 px-6 py-3 rounded-full font-bold text-[0.92rem] border-2 border-ink/15 hover:border-ink transition-colors'
+  const content = (
+    <>
+      {label} <PiArrowRightBold size={16} />
+    </>
+  )
+  return /^https?:/.test(to) ? (
+    <a href={to} target="_blank" rel="noreferrer" className={className}>
+      {content}
+    </a>
+  ) : (
+    <Link to={to} className={className}>
+      {content}
+    </Link>
   )
 }

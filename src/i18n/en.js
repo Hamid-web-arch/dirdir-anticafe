@@ -500,6 +500,7 @@ export default {
     backHome: 'Back to home',
     question: "Have a question? Message us and we’ll tell you more.",
     ask: "Message on WhatsApp",
+    more: "See more",
   },
 
   games: {
