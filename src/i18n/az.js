@@ -503,6 +503,8 @@ export default {
   pages: {
     notFound: 'Səhifə tapılmadı və ya artıq mövcud deyil.',
     backHome: 'Ana səhifəyə qayıt',
+    question: "Sualın var? Bizə yaz, ətraflı danışaq.",
+    ask: "WhatsApp-da yaz",
   },
 
   games: {

@@ -498,6 +498,8 @@ export default {
   pages: {
     notFound: 'Page not found or no longer available.',
     backHome: 'Back to home',
+    question: "Have a question? Message us and we’ll tell you more.",
+    ask: "Message on WhatsApp",
   },
 
   games: {

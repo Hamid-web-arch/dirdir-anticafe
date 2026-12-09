@@ -261,11 +261,11 @@ function SlideForm({ slide, onDone }) {
               onChange={set('body')}
             />
             <p className="text-[0.78rem] text-inkdim mt-1">
-              Yazılsa, "Ətraflı bax" düyməsi bu slaydın öz səhifəsini açır. Abzasları boş sətirlə ayır.
+              "Ətraflı bax" düyməsi hər slaydda var və bu slaydın öz səhifəsini açır (şəkil, başlıq, mətn və bu yazı). Abzasları boş sətirlə ayır.
             </p>
           </div>
           <div>
-            <Label htmlFor="s-link" hint="yuxarıdakı mətn boşdursa işləyir">
+            <Label htmlFor="s-link" hint="istəyə görə">
               "Ətraflı bax" linki
             </Label>
             <TextInput
@@ -275,6 +275,7 @@ function SlideForm({ slide, onDone }) {
               placeholder="/arena, /#menu və ya https://…"
               error={error?.fields?.link}
             />
+            <p className="text-[0.78rem] text-inkdim mt-1">Ətraflı mətn boş olanda düymə slaydın səhifəsi əvəzinə bu linkə aparır.</p>
           </div>
           <Checkbox checked={form.active} onChange={set('active')}>
             Saytda göstər
