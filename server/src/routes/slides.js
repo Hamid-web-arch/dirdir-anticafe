@@ -19,8 +19,13 @@ export const publicSlide = (s, { withBody = false } = {}) => ({
   hasDetails: hasText(s.body),
   ...(withBody ? { body: s.body ?? {} } : {}),
   link: s.link,
+  calculator: s.calculator,
+  // Əlavə şəkillər yalnız "Ətraflı" səhifəsində (sorğuya photos daxil edilibsə)
+  ...(s.photos ? { photos: s.photos.map((p) => ({ id: p.imageId, url: imageUrl(p.imageId) })) } : {}),
   active: s.active,
 })
+
+export const withPhotos = { photos: { orderBy: { position: 'asc' } } }
 
 // Slaydların neçə saniyədən bir dəyişdiyi (admin → Slider)
 const SECONDS_KEY = 'slides.seconds'
@@ -50,7 +55,7 @@ slidesRouter.get('/', async (req, res) => {
 
 // "Ətraflı" səhifəsi
 slidesRouter.get('/:id', async (req, res) => {
-  const slide = await prisma.slide.findFirst({ where: { id: req.params.id, active: true } })
+  const slide = await prisma.slide.findFirst({ where: { id: req.params.id, active: true }, include: withPhotos })
   if (!slide) throw new HttpError(404, 'NOT_FOUND', 'Səhifə tapılmadı.')
   res.json({ slide: publicSlide(slide, { withBody: true }) })
 })

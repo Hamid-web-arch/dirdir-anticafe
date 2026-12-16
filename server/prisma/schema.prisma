@@ -59,14 +59,14 @@ model User {
 
 // Hədiyyə çarxı: hər fırlatma və qazanılan hədiyyə. Admin kafedə hədiyyəni verəndə "istifadə olundu" qeyd edir.
 model WheelSpin {
-  id        String    @id @default(cuid())
-  userId    String
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  prize     Json // { az, en, ru } — hədiyyənin o anki adı (admin sonra siyahını dəyişsə də qalır)
-  createdAt DateTime  @default(now())
-  usedAt    DateTime? // doluysa — hədiyyə kafedə verilib
-  usedById  String? // hansı admin verib
-  expiresAt DateTime? // bu vaxtdan sonra hədiyyədən istifadə etmək olmaz (çarxın validDays ayarı)
+  id          String       @id @default(cuid())
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  prize       Json // { az, en, ru } — hədiyyənin o anki adı (admin sonra siyahını dəyişsə də qalır)
+  createdAt   DateTime     @default(now())
+  usedAt      DateTime? // doluysa — hədiyyə kafedə verilib
+  usedById    String? // hansı admin verib
+  expiresAt   DateTime? // bu vaxtdan sonra hədiyyədən istifadə etmək olmaz (çarxın validDays ayarı)
   // Hədiyyə sifarişdə endirim kimi istifadə olunubsa (və ya davam edən sifarişdə gözləyirsə) — o nəfər
   visitPerson VisitPerson?
 
@@ -93,27 +93,42 @@ model Image {
   size      Int
   createdAt DateTime @default(now())
 
-  slide Slide?
-  game  Game?
-  user  User?  @relation("UserAvatar")
+  slide      Slide?
+  slidePhoto SlidePhoto?
+  game       Game?
+  user       User?       @relation("UserAvatar")
 }
 
 // "Nələr var?" slayderi. Mətnlər { az, en, ru } obyektidir.
 model Slide {
-  id        String   @id @default(cuid())
-  position  Int
-  imageId   String   @unique
-  image     Image    @relation(fields: [imageId], references: [id])
-  fit       String   @default("cover") // cover | contain (yazılı posterlər üçün)
-  title     Json
-  desc      Json
-  body      Json     @default("{}") // "Ətraflı" səhifəsinin mətni { az, en, ru }; boşdursa səhifə yoxdur
-  link      String?
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id         String       @id @default(cuid())
+  position   Int
+  imageId    String       @unique
+  image      Image        @relation(fields: [imageId], references: [id])
+  fit        String       @default("cover") // cover | contain (yazılı posterlər üçün)
+  title      Json
+  desc       Json
+  body       Json         @default("{}") // "Ətraflı" səhifəsinin mətni { az, en, ru }; boşdursa səhifə yoxdur
+  link       String?
+  calculator Boolean      @default(false) // "Ətraflı" səhifəsinin altında Leaf Room hesablayıcısı
+  active     Boolean      @default(true)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  photos     SlidePhoto[]
 
   @@index([position])
+}
+
+// "Ətraflı" səhifəsinin əlavə şəkilləri (slayderdə görünmür)
+model SlidePhoto {
+  id       String @id @default(cuid())
+  slideId  String
+  slide    Slide  @relation(fields: [slideId], references: [id], onDelete: Cascade)
+  imageId  String @unique
+  image    Image  @relation(fields: [imageId], references: [id])
+  position Int
+
+  @@index([slideId, position])
 }
 
 model Competition {
@@ -233,19 +248,19 @@ model Broadcast {
 // Günün hesabatı: admin anticafeyə gələn hər müştərinin seansını qeyd edir.
 // Qeydiyyatlı istifadəçidirsə userId doludur — seans onun kabinetində də görünür.
 model Visit {
-  id            String    @id @default(cuid())
+  id            String        @id @default(cuid())
   day           String // Bakı vaxtı ilə başlama günü, YYYY-MM-DD (tarixçə bu sahə ilə qruplanır)
   userId        String?
-  user          User?     @relation("UserVisits", fields: [userId], references: [id], onDelete: SetNull)
+  user          User?         @relation("UserVisits", fields: [userId], references: [id], onDelete: SetNull)
   name          String // müştərinin adı (qeydiyyatlı istifadəçidə — o anki adı)
-  kind          String    @default("hall") // hall (ümumi zal) | room (kino otağı)
-  students      Int       @default(0) // onlardan neçəsi tələbədir (tələbə endirimi, yalnız zalda)
-  people        Int       @default(1)
+  kind          String        @default("hall") // hall (ümumi zal) | room (kino otağı)
+  students      Int           @default(0) // onlardan neçəsi tələbədir (tələbə endirimi, yalnız zalda)
+  people        Int           @default(1)
   promoCode     String? // tətbiq olunan promokod
   promoPercent  Int? // kodun o anki faizi (kod sonra dəyişsə/silinsə də seansın endirimi qalır) // neçə nəfər (qrup bir nəfərin adına yazılır; məbləğ nəfər başına × say)
   discountType  String? // admin verən xüsusi endirim: percent (faiz) | amount (manat)
-  discountValue Decimal?  @db.Decimal(8, 2)
-  deposit       Decimal?  @db.Decimal(8, 2) // beh: əvvəlcədən alınan məbləğ (bitəndə qalıq ödənilir)
+  discountValue Decimal?      @db.Decimal(8, 2)
+  deposit       Decimal?      @db.Decimal(8, 2) // beh: əvvəlcədən alınan məbləğ (bitəndə qalıq ödənilir)
   depositMethod String? // behin ödəniş üsulu: cash | card
   // DırDır Club: seans başlayanda müştərinin statusu və endirimi (sonra qaydalar dəyişsə də seansın endirimi qalır)
   // { tier, name, hallPercent, roomPercent, stack, group } — server/src/club.js
@@ -256,14 +271,14 @@ model Visit {
   startedAt     DateTime
   endedAt       DateTime? // boşdursa seans davam edir
   minutes       Int? // bitəndə: qalma müddəti (dəqiqə)
-  amount        Decimal?  @db.Decimal(8, 2) // bitəndə: hesablanan məbləğ (o anki qiymətlərlə)
+  amount        Decimal?      @db.Decimal(8, 2) // bitəndə: hesablanan məbləğ (o anki qiymətlərlə)
   paymentMethod String? // bitəndə: cash (nağd) | card (kart) | split (bir hissəsi nağd, qalanı kart) | mixed (nəfərlər fərqli)
-  cashAmount    Decimal?  @db.Decimal(8, 2) // split: ödənişin nağd hissəsi (qalanı kartla)
+  cashAmount    Decimal?      @db.Decimal(8, 2) // split: ödənişin nağd hissəsi (qalanı kartla)
   note          String?
   createdById   String?
-  createdBy     User?     @relation("VisitCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdBy     User?         @relation("VisitCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 
   @@index([day, startedAt])
   @@index([userId, startedAt])
@@ -290,36 +305,38 @@ model EmailCode {
 // Sifarişdəki bir nəfər: DırDır Club üzvü (userId) və ya qonaq (userId boş).
 // Hər üzvə ziyarət yazılır və öz statusunun endirimi onun payına tətbiq olunur; hər kəs öz payını ayrıca ödəyir.
 model VisitPerson {
-  id            String   @id @default(cuid())
+  id            String     @id @default(cuid())
   visitId       String
-  visit         Visit    @relation(fields: [visitId], references: [id], onDelete: Cascade)
-  position      Int      @default(0) // sifarişdəki sıra
+  visit         Visit      @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  position      Int        @default(0) // sifarişdəki sıra
   userId        String?
-  user          User?    @relation("VisitPersons", fields: [userId], references: [id], onDelete: SetNull)
-  student       Boolean  @default(false)
+  user          User?      @relation("VisitPersons", fields: [userId], references: [id], onDelete: SetNull)
+  student       Boolean    @default(false)
   club          Json? // üzvün statusu seans başlayanda (server/src/club.js → clubSnapshot)
-  amount        Decimal? @db.Decimal(8, 2) // bitəndə: bu nəfərin payı (endirimdən sonra)
-  discount      Decimal? @db.Decimal(8, 2)
+  amount        Decimal?   @db.Decimal(8, 2) // bitəndə: bu nəfərin payı (endirimdən sonra)
+  discount      Decimal?   @db.Decimal(8, 2)
   paymentMethod String? // bitəndə: cash | card | split
-  cashAmount    Decimal? @db.Decimal(8, 2) // split: bu nəfərin ödəməsinin nağd hissəsi (qalanı kartla)
+  cashAmount    Decimal?   @db.Decimal(8, 2) // split: bu nəfərin ödəməsinin nağd hissəsi (qalanı kartla)
   leftAt        DateTime? // sifariş bitməmiş tez gedib: payı (amount) və ödənişi o an yazılır
   // Hədiyyə çarxından qazanılan hədiyyə bu nəfərin payına tətbiq olunur (sifariş bitəndə "istifadə olunub" olur)
   spinId        String?    @unique
   spin          WheelSpin? @relation(fields: [spinId], references: [id], onDelete: SetNull)
   gift          Json? // hədiyyənin təsiri o an: { kind: 'percent' | 'minutes', value, only: 'hall' | 'room' | null, label }
-  createdAt     DateTime @default(now())
+  createdAt     DateTime   @default(now())
 
   @@index([visitId])
   @@index([userId])
 }
 
-// Səsvermə: admin yaradır, saytda pəncərədə görünür; yalnız hesabı olanlar səs verir (hər səsvermədə bir dəfə).
+// Səsvermə: admin yaradır, saytda pəncərədə görünür; yalnız hesabı olanlar səs verir.
 model Poll {
-  id        String    @id @default(cuid())
-  question  Json // { az, en, ru }
-  active    Boolean   @default(true)
-  endsAt    DateTime? // bu vaxtdan sonra səs vermək olmur; boşdursa — admin söndürənə qədər
-  createdAt DateTime  @default(now())
+  id          String    @id @default(cuid())
+  question    Json // { az, en, ru }
+  active      Boolean   @default(true)
+  endsAt      DateTime? // bu vaxtdan sonra səs vermək olmur; boşdursa — admin söndürənə qədər
+  maxChoices  Int       @default(1) // 1 — tək seçim; çox — bir nəfər ən çox bu qədər variant seçir
+  allowChange Boolean   @default(false) // səs verən səsini sonra dəyişə bilər (səsvermə gedənə qədər)
+  createdAt   DateTime  @default(now())
 
   options PollOption[]
   votes   PollVote[]
@@ -347,7 +364,8 @@ model PollVote {
   user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime   @default(now())
 
-  @@unique([pollId, userId]) // bir nəfər — bir səs
+  @@unique([pollId, userId, optionId]) // bir varianta bir səs; çox seçimdə bir nəfərin bir neçə sətri olur
+  @@index([pollId, userId])
   @@index([optionId])
   @@index([userId])
 }

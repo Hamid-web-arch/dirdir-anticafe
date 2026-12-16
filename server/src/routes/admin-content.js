@@ -31,9 +31,9 @@ adminContentRouter.use('/broadcasts', requirePermission('xeberler'))
 const adminGame = (g) => publicGame(g, { withHowTo: true })
 
 async function assertImageFree(imageId, exceptGameId) {
-  const image = await prisma.image.findUnique({ where: { id: imageId }, include: { slide: true, game: true, user: true } })
+  const image = await prisma.image.findUnique({ where: { id: imageId }, include: { slide: true, slidePhoto: true, game: true, user: true } })
   if (!image) throw new HttpError(400, 'IMAGE_INVALID', 'Şəkil tapılmadı, yenidən yüklə.')
-  if (image.user || image.slide || (image.game && image.game.id !== exceptGameId)) {
+  if (image.user || image.slide || image.slidePhoto || (image.game && image.game.id !== exceptGameId)) {
     throw new HttpError(400, 'IMAGE_INVALID', 'Bu şəkil artıq istifadə olunur, yenisini yüklə.')
   }
 }

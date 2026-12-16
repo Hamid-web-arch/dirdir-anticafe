@@ -10,6 +10,9 @@ import {
   PiEyeSlashBold,
   PiUploadSimpleBold,
   PiLinkBold,
+  PiImagesBold,
+  PiCalculatorBold,
+  PiXBold,
 } from 'react-icons/pi'
 import { assetUrl } from '../../lib/api.js'
 import {
@@ -120,6 +123,16 @@ export default function AdminSlides() {
                   {s.hasDetails && (
                     <span className="px-2 py-0.5 rounded-full bg-brand-orange-soft text-brand-orange-deep">ətraflı səhifə ✓</span>
                   )}
+                  {s.photos?.length > 0 && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-brand-teal-soft text-brand-teal-deep">
+                      <PiImagesBold size={12} /> +{s.photos.length} şəkil
+                    </span>
+                  )}
+                  {s.calculator && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-brand-yellow-soft text-ink">
+                      <PiCalculatorBold size={12} /> hesablayıcı
+                    </span>
+                  )}
                   {s.link && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-brand-purple-soft text-brand-purple-deep">
                       <PiLinkBold size={12} /> {s.link}
@@ -173,6 +186,8 @@ function SlideForm({ slide, onDone }) {
     desc: { ...emptyLocalized(), ...slide?.desc },
     body: { ...emptyLocalized(), ...slide?.body },
     link: slide?.link ?? '',
+    calculator: slide?.calculator ?? false,
+    photos: slide?.photos ?? [], // [{ id, url }] — "Ətraflı" səhifəsinin əlavə şəkilləri
     active: slide?.active ?? true,
   }))
   const [preview, setPreview] = useState(slide ? assetUrl(slide.imageUrl) : null)
@@ -204,8 +219,13 @@ function SlideForm({ slide, onDone }) {
     setSaving(true)
     setError(null)
     try {
-      const { imageId, ...rest } = form
-      const body = { ...rest, link: form.link.trim() || null, ...(imageId ? { imageId } : {}) }
+      const { imageId, photos, ...rest } = form
+      const body = {
+        ...rest,
+        link: form.link.trim() || null,
+        photoIds: photos.map((p) => p.id),
+        ...(imageId ? { imageId } : {}),
+      }
       await request(slide ? `/admin/slides/${slide.id}` : '/admin/slides', { method: slide ? 'PATCH' : 'POST', body })
       onDone()
     } catch (err) {
@@ -277,11 +297,19 @@ function SlideForm({ slide, onDone }) {
             />
             <p className="text-[0.78rem] text-inkdim mt-1">Slaydın ətraflı səhifəsində əlavə düymə kimi görünür.</p>
           </div>
+          <div>
+            <Checkbox checked={form.calculator} onChange={set('calculator')}>
+              "Ətraflı" səhifəsinin altında Leaf Room hesablayıcısını göstər
+            </Checkbox>
+            <p className="text-[0.78rem] text-inkdim mt-1 pl-8">Qiymətlər "Qiymətlər" bölməsindəki kino otağı qiymətlərindən götürülür.</p>
+          </div>
           <Checkbox checked={form.active} onChange={set('active')}>
             Saytda göstər
           </Checkbox>
         </div>
       </div>
+
+      <PhotoGallery photos={form.photos} onChange={set('photos')} onError={setError} />
 
       <ErrorBox error={error} />
       <div className="flex gap-2.5">
@@ -291,6 +319,103 @@ function SlideForm({ slide, onDone }) {
         <Button onClick={onDone}>Ləğv et</Button>
       </div>
     </form>
+  )
+}
+
+// "Ətraflı" səhifəsinin əlavə şəkilləri: bir neçəsini birdən yükləmək, sıranı dəyişmək, çıxarmaq.
+// Dəyişikliklər "Yadda saxla" basılanda serverə gedir.
+function PhotoGallery({ photos, onChange, onError }) {
+  const request = useAdminApi()
+  const input = useRef(null)
+  const [uploading, setUploading] = useState(0)
+
+  const upload = async (files) => {
+    const list = [...files]
+    input.current.value = ''
+    if (!list.length) return
+    onError(null)
+    const tooLarge = list.filter((f) => f.size > MAX_UPLOAD)
+    if (tooLarge.length) onError({ code: 'IMAGE_TOO_LARGE', message: `${tooLarge.length} fayl çox böyükdür (ən çox 10 MB) — onlar yüklənmədi.` })
+    const ok = list.filter((f) => f.size <= MAX_UPLOAD)
+    setUploading(ok.length)
+    const added = []
+    for (const file of ok) {
+      try {
+        const { image } = await request('/admin/images', { method: 'POST', body: file })
+        added.push({ id: image.id, url: image.url })
+      } catch (err) {
+        onError(err)
+      }
+      setUploading((n) => n - 1)
+    }
+    onChange([...photos, ...added])
+  }
+
+  const move = (index, delta) => {
+    const next = [...photos]
+    ;[next[index], next[index + delta]] = [next[index + delta], next[index]]
+    onChange(next)
+  }
+
+  return (
+    <div className="flex flex-col gap-3 border-t border-ink/10 pt-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="font-display font-bold text-[1.05rem] flex items-center gap-2">
+            <PiImagesBold size={18} className="text-primary" /> Əlavə şəkillər
+          </h3>
+          <p className="text-[0.82rem] text-inkdim">"Ətraflı bax" səhifəsinin yuxarısında əsas şəkillə birlikdə slayder kimi görünür (əsas şəkil birinci). Ana səhifədəki slayderdə görünmür.</p>
+        </div>
+        <input ref={input} type="file" accept="image/*" multiple className="hidden" onChange={(e) => upload(e.target.files)} />
+        <Button loading={uploading > 0} onClick={() => input.current.click()} disabled={photos.length >= 30}>
+          <PiUploadSimpleBold size={16} /> Şəkil əlavə et
+        </Button>
+      </div>
+      {photos.length === 0 && !uploading ? (
+        <p className="text-[0.85rem] text-inkdim bg-ink/[0.03] rounded-xl px-4 py-3">Hələ əlavə şəkil yoxdur. Bir neçəsini birdən seçə bilərsən.</p>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {photos.map((p, i) => (
+            <div key={p.id} className="relative group aspect-[4/3] rounded-xl overflow-hidden bg-night">
+              <img src={assetUrl(p.url)} alt="" className="w-full h-full object-cover" />
+              <span className="absolute top-1.5 left-1.5 text-[0.72rem] font-bold bg-black/60 text-white rounded-full px-2 py-0.5">{i + 1}</span>
+              <div className="absolute inset-x-0 bottom-0 flex justify-between gap-1 p-1.5 bg-gradient-to-t from-black/70 to-transparent">
+                <span className="flex gap-1">
+                  <IconBtn label="Sola" disabled={i === 0} onClick={() => move(i, -1)}>
+                    <PiArrowLeftBold size={13} />
+                  </IconBtn>
+                  <IconBtn label="Sağa" disabled={i === photos.length - 1} onClick={() => move(i, 1)}>
+                    <PiArrowLeftBold size={13} className="rotate-180" />
+                  </IconBtn>
+                </span>
+                <IconBtn label="Çıxar" danger onClick={() => onChange(photos.filter((x) => x.id !== p.id))}>
+                  <PiXBold size={13} />
+                </IconBtn>
+              </div>
+            </div>
+          ))}
+          {Array.from({ length: uploading }, (_, i) => (
+            <div key={`u${i}`} className="aspect-[4/3] rounded-xl bg-ink/5 animate-pulse" />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function IconBtn({ label, danger, children, ...props }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className={`w-7 h-7 rounded-full flex items-center justify-center bg-white/90 text-ink disabled:opacity-30 transition-colors ${
+        danger ? 'hover:bg-brand-pink hover:text-white' : 'hover:bg-primary hover:text-white'
+      }`}
+      {...props}
+    >
+      {children}
+    </button>
   )
 }
 

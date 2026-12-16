@@ -80,7 +80,8 @@ function quote(pricing, mode, people, hours, f) {
   }
 }
 
-export default function Calculator() {
+// only='room' — yalnız Leaf Room (məs. onun "Ətraflı" səhifəsində): rejim seçimi gizlənir.
+export default function Calculator({ only } = {}) {
   const { t, number, errorText } = useI18n()
   const pricing = usePricing()
   const { hall, room, studentDiscount } = pricing
@@ -88,7 +89,7 @@ export default function Calculator() {
   const money = (n) => `${number(n, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}${currency}`
   const hoursText = (h) => t('units.hours', { count: h })
 
-  const [mode, setMode] = useState('hall')
+  const [mode, setMode] = useState(only ?? 'hall')
   const [chosenPeople, setPeople] = useState(2)
   const [hours, setHours] = useState(2)
   const [student, setStudent] = useState(false)
@@ -203,44 +204,48 @@ export default function Calculator() {
           <span className="inline-block text-[0.8rem] tracking-wide uppercase text-brand-teal-deep font-bold mb-3 bg-brand-teal-soft px-3 py-1.5 rounded-full">
             {t('calc.chip')}
           </span>
-          <h2 className="font-display font-bold text-[1.9rem] md:text-[2.5rem] mb-3">{t('calc.title')}</h2>
-          <p className="text-inkdim text-[1.03rem]">{t('calc.intro')}</p>
+          <h2 className="font-display font-bold text-[1.9rem] md:text-[2.5rem] mb-3">
+            {only === 'room' ? t('calc.roomTitle') : t('calc.title')}
+          </h2>
+          <p className="text-inkdim text-[1.03rem]">{only === 'room' ? t('calc.roomIntro') : t('calc.intro')}</p>
         </Reveal>
 
         <div className="grid grid-cols-1 md:grid-cols-[1.15fr_0.85fr] gap-6 md:gap-8 items-start">
           <Reveal direction="left">
             <div className="bg-bg border border-ink/10 rounded-[24px] p-6 sm:p-8 flex flex-col gap-9">
-              <div role="radiogroup" aria-label={t('calc.where')} className="grid grid-cols-2 gap-3">
-                {modes.map((m) => {
-                  const active = mode === m.id
-                  return (
-                    <button
-                      key={m.id}
-                      role="radio"
-                      aria-checked={active}
-                      onClick={() => switchMode(m.id)}
-                      className={`relative flex flex-col items-start gap-1.5 text-left rounded-2xl border-2 p-4 sm:p-5 transition-all ${
-                        active
-                          ? 'border-primary bg-primary text-white shadow-cta'
-                          : 'border-ink/10 bg-card text-inkdim hover:border-ink/25 hover:text-ink'
-                      }`}
-                    >
-                      {active && <PiCheckCircleFill size={22} className="absolute top-3 right-3 text-white" />}
-                      <span
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center mb-1 transition-colors ${
-                          active ? 'bg-white text-primary' : 'bg-ink/5'
+              {!only && (
+                <div role="radiogroup" aria-label={t('calc.where')} className="grid grid-cols-2 gap-3">
+                  {modes.map((m) => {
+                    const active = mode === m.id
+                    return (
+                      <button
+                        key={m.id}
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => switchMode(m.id)}
+                        className={`relative flex flex-col items-start gap-1.5 text-left rounded-2xl border-2 p-4 sm:p-5 transition-all ${
+                          active
+                            ? 'border-primary bg-primary text-white shadow-cta'
+                            : 'border-ink/10 bg-card text-inkdim hover:border-ink/25 hover:text-ink'
                         }`}
                       >
-                        <m.icon size={20} />
-                      </span>
-                      <span className="font-display font-bold text-[1.1rem]">{m.label}</span>
-                      <span className={`text-[0.8rem] font-semibold leading-snug ${active ? 'text-white/90' : 'opacity-80'}`}>
-                        {m.note}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
+                        {active && <PiCheckCircleFill size={22} className="absolute top-3 right-3 text-white" />}
+                        <span
+                          className={`w-10 h-10 rounded-xl flex items-center justify-center mb-1 transition-colors ${
+                            active ? 'bg-white text-primary' : 'bg-ink/5'
+                          }`}
+                        >
+                          <m.icon size={20} />
+                        </span>
+                        <span className="font-display font-bold text-[1.1rem]">{m.label}</span>
+                        <span className={`text-[0.8rem] font-semibold leading-snug ${active ? 'text-white/90' : 'opacity-80'}`}>
+                          {m.note}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
 
               <RangeControl
                 icon={PiUsersThreeBold}

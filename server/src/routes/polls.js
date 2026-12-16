@@ -1,5 +1,4 @@
 import { Router } from 'express'
-import { Prisma } from '@prisma/client'
 import { prisma } from '../db.js'
 import { requireAuth, requireAdmin, optionalAuth } from '../auth.js'
 import { requirePermission } from '../permissions.js'
@@ -7,26 +6,45 @@ import { HttpError } from '../middleware/error.js'
 import { pollCreateSchema, pollUpdateSchema, pollVoteSchema } from '../validation.js'
 
 // Səsvermə: hamı görür, yalnız hesabı olanlar səs verir. Nəticəni səs verən görür (əvvəlcədən təsir etməsin).
+// maxChoices — bir nəfər ən çox neçə variant seçir (1 — tək seçim); allowChange — səsini sonra dəyişə bilərmi.
 export const pollsRouter = Router()
 
 const withOptions = { options: { orderBy: { position: 'asc' }, include: { _count: { select: { votes: true } } } } }
 
 const isOpen = (poll) => poll.active && (!poll.endsAt || poll.endsAt > new Date())
 
-const results = (poll) => ({
-  total: poll.options.reduce((sum, o) => sum + o._count.votes, 0),
-  options: poll.options.map((o) => ({ id: o.id, label: o.label, votes: o._count.votes })),
-})
+// Səs verənlərin sayı (çox seçimdə bir nəfərin bir neçə səsi olur — faiz səs verənlərə görə hesablanır)
+const voterCounts = async (pollIds) => {
+  if (pollIds.length === 0) return {}
+  const rows = await prisma.pollVote.groupBy({ by: ['pollId', 'userId'], where: { pollId: { in: pollIds } } })
+  return rows.reduce((acc, r) => ({ ...acc, [r.pollId]: (acc[r.pollId] ?? 0) + 1 }), {})
+}
 
-const publicPoll = (poll, myOptionId) => ({
+const settings = (poll) => ({
   id: poll.id,
   question: poll.question,
   endsAt: poll.endsAt,
-  myOptionId: myOptionId ?? null,
-  ...(myOptionId
-    ? results(poll)
-    : { total: null, options: poll.options.map((o) => ({ id: o.id, label: o.label, votes: null })) }),
+  maxChoices: poll.maxChoices,
+  allowChange: poll.allowChange,
 })
+
+const results = (poll, voters) => ({
+  voters: voters ?? 0,
+  options: poll.options.map((o) => ({ id: o.id, label: o.label, votes: o._count.votes })),
+})
+
+const publicPoll = (poll, myOptionIds, voters) => ({
+  ...settings(poll),
+  myOptionIds,
+  ...(myOptionIds.length
+    ? results(poll, voters)
+    : { voters: null, options: poll.options.map((o) => ({ id: o.id, label: o.label, votes: null })) }),
+})
+
+const myVotes = async (userId, pollIds) => {
+  if (!userId || pollIds.length === 0) return []
+  return prisma.pollVote.findMany({ where: { userId, pollId: { in: pollIds } }, select: { pollId: true, optionId: true } })
+}
 
 pollsRouter.get('/', optionalAuth, async (req, res) => {
   const polls = await prisma.poll.findMany({
@@ -35,29 +53,43 @@ pollsRouter.get('/', optionalAuth, async (req, res) => {
     take: 10,
     include: withOptions,
   })
-  const mine = req.user
-    ? await prisma.pollVote.findMany({ where: { userId: req.user.id, pollId: { in: polls.map((p) => p.id) } } })
-    : []
-  res.json({ polls: polls.map((p) => publicPoll(p, mine.find((v) => v.pollId === p.id)?.optionId)) })
+  const ids = polls.map((p) => p.id)
+  const [mine, voters] = await Promise.all([myVotes(req.user?.id, ids), voterCounts(ids)])
+  res.json({
+    polls: polls.map((p) =>
+      publicPoll(
+        p,
+        mine.filter((v) => v.pollId === p.id).map((v) => v.optionId),
+        voters[p.id],
+      ),
+    ),
+  })
 })
 
 pollsRouter.post('/:id/vote', requireAuth, async (req, res) => {
-  const { optionId } = pollVoteSchema.parse(req.body)
+  const optionIds = pollVoteSchema.parse(req.body)
   const poll = await prisma.poll.findUnique({ where: { id: req.params.id }, include: { options: true } })
   if (!poll) throw new HttpError(404, 'NOT_FOUND', 'Səsvermə tapılmadı.')
   if (!isOpen(poll)) throw new HttpError(409, 'POLL_CLOSED', 'Bu səsvermə bitib.')
-  if (!poll.options.some((o) => o.id === optionId)) throw new HttpError(400, 'VALIDATION', 'Belə variant yoxdur.')
-  try {
-    await prisma.pollVote.create({ data: { pollId: poll.id, optionId, userId: req.user.id } })
-  } catch (err) {
-    // Eyni anda iki sorğu gəlsə də bazadakı unikal qayda ikinci səsi buraxmır
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-      throw new HttpError(409, 'POLL_VOTED', 'Bu səsvermədə artıq səs vermisən.')
-    }
-    throw err
+  if (optionIds.some((id) => !poll.options.some((o) => o.id === id))) throw new HttpError(400, 'VALIDATION', 'Belə variant yoxdur.')
+  if (optionIds.length > poll.maxChoices) {
+    throw new HttpError(400, 'POLL_TOO_MANY', `Ən çox ${poll.maxChoices} variant seçmək olar.`)
   }
+
+  await prisma.$transaction(async (tx) => {
+    // Eyni anda iki sorğu ilə iki dəfə səs verilməsin — istifadəçinin sətri kilidlənir
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${req.user.id} FOR UPDATE`
+    const existing = await tx.pollVote.count({ where: { pollId: poll.id, userId: req.user.id } })
+    if (existing) {
+      if (!poll.allowChange) throw new HttpError(409, 'POLL_VOTED', 'Bu səsvermədə artıq səs vermisən.')
+      await tx.pollVote.deleteMany({ where: { pollId: poll.id, userId: req.user.id } })
+    }
+    await tx.pollVote.createMany({ data: optionIds.map((optionId) => ({ pollId: poll.id, optionId, userId: req.user.id })) })
+  })
+
   const fresh = await prisma.poll.findUniqueOrThrow({ where: { id: poll.id }, include: withOptions })
-  res.status(201).json({ poll: publicPoll(fresh, optionId) })
+  const voters = await voterCounts([poll.id])
+  res.status(201).json({ poll: publicPoll(fresh, optionIds, voters[poll.id]) })
 })
 
 // ---------- Admin ----------
@@ -65,35 +97,40 @@ pollsRouter.post('/:id/vote', requireAuth, async (req, res) => {
 export const adminPollsRouter = Router()
 adminPollsRouter.use('/polls', requireAuth, requireAdmin, requirePermission('sesverme'))
 
-const adminPoll = (poll) => ({
-  id: poll.id,
-  question: poll.question,
+const adminPoll = (poll, voters) => ({
+  ...settings(poll),
   active: poll.active,
   open: isOpen(poll),
-  endsAt: poll.endsAt,
   createdAt: poll.createdAt,
-  ...results(poll),
+  ...results(poll, voters),
 })
+
+const sendPoll = async (res, poll, status = 200) => {
+  const voters = await voterCounts([poll.id])
+  res.status(status).json({ poll: adminPoll(poll, voters[poll.id]) })
+}
 
 adminPollsRouter.get('/polls', async (req, res) => {
   const polls = await prisma.poll.findMany({ orderBy: { createdAt: 'desc' }, include: withOptions })
-  res.json({ polls: polls.map(adminPoll) })
+  const voters = await voterCounts(polls.map((p) => p.id))
+  res.json({ polls: polls.map((p) => adminPoll(p, voters[p.id])) })
 })
 
 adminPollsRouter.post('/polls', async (req, res) => {
-  const { question, options, endsAt } = pollCreateSchema.parse(req.body)
+  const { question, options, endsAt, maxChoices, allowChange } = pollCreateSchema.parse(req.body)
   const poll = await prisma.poll.create({
-    data: { question, endsAt, options: { create: options.map((label, position) => ({ label, position })) } },
+    data: { question, endsAt, maxChoices, allowChange, options: { create: options.map((label, position) => ({ label, position })) } },
     include: withOptions,
   })
-  res.status(201).json({ poll: adminPoll(poll) })
+  await sendPoll(res, poll, 201)
 })
 
-// Variantlar sonradan dəyişmir — verilmiş səslərin mənası dəyişməsin
+// Sual, variantlar və seçim sayı sonradan dəyişmir — verilmiş səslərin mənası dəyişməsin.
+// Dəyişən: aktivlik, bitmə vaxtı (uzatmaq / qısaltmaq / müddətsiz), səsi dəyişmək icazəsi.
 adminPollsRouter.patch('/polls/:id', async (req, res) => {
   const data = pollUpdateSchema.parse(req.body)
   const poll = await prisma.poll.update({ where: { id: req.params.id }, data, include: withOptions })
-  res.json({ poll: adminPoll(poll) })
+  await sendPoll(res, poll)
 })
 
 adminPollsRouter.delete('/polls/:id', async (req, res) => {

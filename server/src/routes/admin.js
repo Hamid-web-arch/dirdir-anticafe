@@ -6,7 +6,7 @@ import { requirePermission } from '../permissions.js'
 import { HttpError } from '../middleware/error.js'
 import { processImage, rawImage, imageUrl } from '../images.js'
 import { TEAM_ORDER } from './competitions.js'
-import { publicSlide, getSlideSeconds, saveSlideSeconds, slideSettingsSchema } from './slides.js'
+import { publicSlide, withPhotos, getSlideSeconds, saveSlideSeconds, slideSettingsSchema } from './slides.js'
 import { getPricing, savePricing, DEFAULT_PRICING } from '../pricing.js'
 import { getClub, clubStatuses } from '../club.js'
 import { memberStatus } from './club.js'
@@ -215,7 +215,7 @@ adminRouter.post('/images', rawImage, async (req, res) => {
 // ---------- Slider ----------
 
 adminRouter.get('/slides', async (req, res) => {
-  const slides = await prisma.slide.findMany({ orderBy: { position: 'asc' } })
+  const slides = await prisma.slide.findMany({ orderBy: { position: 'asc' }, include: withPhotos })
   res.json({ slides: slides.map((s) => publicSlide(s, { withBody: true })), seconds: await getSlideSeconds() })
 })
 
@@ -228,40 +228,68 @@ adminRouter.put('/slides/settings', async (req, res) => {
 
 // Şəkil heç yerdə işlənmir (və ya yalnız `except` id-li slayd/oyunda işlənir)
 const assertFreeImage = async (imageId, except) => {
-  const image = await prisma.image.findUnique({ where: { id: imageId }, include: { slide: true, game: true, user: true } })
+  const image = await prisma.image.findUnique({
+    where: { id: imageId },
+    include: { slide: true, game: true, user: true, slidePhoto: true },
+  })
   if (!image) throw new HttpError(400, 'IMAGE_INVALID', 'Şəkil tapılmadı, yenidən yüklə.')
-  if (image.user || (image.slide && image.slide.id !== except) || (image.game && image.game.id !== except)) {
+  if (
+    image.user ||
+    (image.slide && image.slide.id !== except) ||
+    (image.game && image.game.id !== except) ||
+    (image.slidePhoto && image.slidePhoto.slideId !== except)
+  ) {
     throw new HttpError(400, 'IMAGE_INVALID', 'Bu şəkil artıq istifadə olunur, yenisini yüklə.')
   }
 }
 
+// Əlavə şəkillərin siyahısını verilən sıraya gətirir: çıxarılanlar (və şəkilləri) silinir, yenilər əlavə olunur.
+async function syncPhotos(tx, slideId, photoIds, mainImageId) {
+  const ids = [...new Set(photoIds)].filter((id) => id !== mainImageId)
+  const current = await tx.slidePhoto.findMany({ where: { slideId } })
+  const removed = current.filter((p) => !ids.includes(p.imageId))
+  await tx.slidePhoto.deleteMany({ where: { id: { in: removed.map((p) => p.id) } } })
+  await tx.image.deleteMany({ where: { id: { in: removed.map((p) => p.imageId) } } })
+  for (const [position, imageId] of ids.entries()) {
+    await tx.slidePhoto.upsert({ where: { imageId }, create: { slideId, imageId, position }, update: { position } })
+  }
+}
+
 adminRouter.post('/slides', async (req, res) => {
-  const data = slideCreateSchema.parse(req.body)
+  const { photoIds, ...data } = slideCreateSchema.parse(req.body)
   await assertFreeImage(data.imageId)
+  for (const id of photoIds) await assertFreeImage(id)
   const last = await prisma.slide.aggregate({ _max: { position: true } })
-  const slide = await prisma.slide.create({ data: { ...data, position: (last._max.position ?? -1) + 1 } })
+  const slide = await prisma.$transaction(async (tx) => {
+    const created = await tx.slide.create({ data: { ...data, position: (last._max.position ?? -1) + 1 } })
+    await syncPhotos(tx, created.id, photoIds, data.imageId)
+    return tx.slide.findUnique({ where: { id: created.id }, include: withPhotos })
+  })
   res.status(201).json({ slide: publicSlide(slide, { withBody: true }) })
 })
 
 adminRouter.patch('/slides/:id', async (req, res) => {
-  const data = slideUpdateSchema.parse(req.body)
+  const { photoIds, ...data } = slideUpdateSchema.parse(req.body)
   const current = await prisma.slide.findUnique({ where: { id: req.params.id } })
   if (!current) throw new HttpError(404, 'NOT_FOUND', 'Slayd tapılmadı.')
   if (data.imageId && data.imageId !== current.imageId) await assertFreeImage(data.imageId, current.id)
+  for (const id of photoIds ?? []) await assertFreeImage(id, current.id)
 
   const slide = await prisma.$transaction(async (tx) => {
-    const updated = await tx.slide.update({ where: { id: current.id }, data })
+    await tx.slide.update({ where: { id: current.id }, data })
     // Şəkil əvəz olunubsa, köhnəsini bazada saxlamırıq.
     if (data.imageId && data.imageId !== current.imageId) await tx.image.delete({ where: { id: current.imageId } })
-    return updated
+    if (photoIds) await syncPhotos(tx, current.id, photoIds, data.imageId ?? current.imageId)
+    return tx.slide.findUnique({ where: { id: current.id }, include: withPhotos })
   })
   res.json({ slide: publicSlide(slide, { withBody: true }) })
 })
 
 adminRouter.delete('/slides/:id', async (req, res) => {
   await prisma.$transaction(async (tx) => {
-    const slide = await tx.slide.delete({ where: { id: req.params.id } })
-    await tx.image.delete({ where: { id: slide.imageId } })
+    const photos = await tx.slidePhoto.findMany({ where: { slideId: req.params.id } })
+    const slide = await tx.slide.delete({ where: { id: req.params.id } }) // əlavə şəkil sətirləri cascade ilə silinir
+    await tx.image.deleteMany({ where: { id: { in: [slide.imageId, ...photos.map((p) => p.imageId)] } } })
   })
   res.status(204).end()
 })
@@ -275,7 +303,7 @@ adminRouter.put('/slides/order', async (req, res) => {
     throw new HttpError(400, 'VALIDATION', 'Sıra siyahısı bütün slaydları bir dəfə ehtiva etməlidir.')
   }
   await prisma.$transaction(ids.map((id, position) => prisma.slide.update({ where: { id }, data: { position } })))
-  const slides = await prisma.slide.findMany({ orderBy: { position: 'asc' } })
+  const slides = await prisma.slide.findMany({ orderBy: { position: 'asc' }, include: withPhotos })
   res.json({ slides: slides.map((s) => publicSlide(s, { withBody: true })) })
 })
 

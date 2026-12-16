@@ -203,6 +203,8 @@ export const slideCreateSchema = z.object({
   desc: localizedOptional(300).default({ az: '', en: '', ru: '' }),
   body: localizedOptional(5000).default({ az: '', en: '', ru: '' }),
   link: slideLink,
+  calculator: z.boolean().default(false),
+  photoIds: z.array(z.string().min(1)).max(30, 'Ən çox 30 əlavə şəkil.').default([]),
   active: z.boolean().default(true),
 })
 
@@ -214,6 +216,8 @@ export const slideUpdateSchema = z
     desc: localizedOptional(300),
     body: localizedOptional(5000),
     link: slideLink,
+    calculator: z.boolean(),
+    photoIds: z.array(z.string().min(1)).max(30, 'Ən çox 30 əlavə şəkil.'),
     active: z.boolean(),
   })
   .partial()
@@ -527,6 +531,15 @@ export const pollCreateSchema = z.object({
     .max(8, 'Ən çox 8 variant ola bilər.')
     .refine((list) => new Set(list.map((o) => o.az.toLowerCase())).size === list.length, 'Eyni variant iki dəfə yazılıb.'),
   endsAt: pollEnd.nullable().default(null),
-})
-export const pollUpdateSchema = z.object({ active: z.boolean() })
-export const pollVoteSchema = z.object({ optionId: z.string().min(1).max(40) })
+  maxChoices: z.number().int().min(1, 'Ən azı 1 cavab.').max(8).default(1),
+  allowChange: z.boolean().default(false),
+}).refine((p) => p.maxChoices <= p.options.length, { message: 'Seçilə bilən cavab sayı variantların sayından çox ola bilməz.', path: ['maxChoices'] })
+export const pollUpdateSchema = z
+  .object({ active: z.boolean(), endsAt: pollEnd.nullable(), allowChange: z.boolean() })
+  .partial()
+const pollOptionId = z.string().min(1).max(40)
+// optionId — köhnə (tək seçimli) forma; optionIds — yeni
+export const pollVoteSchema = z
+  .object({ optionId: pollOptionId.optional(), optionIds: z.array(pollOptionId).min(1, 'Variant seç.').max(8).optional() })
+  .transform((v) => [...new Set(v.optionIds ?? (v.optionId ? [v.optionId] : []))])
+  .refine((ids) => ids.length > 0, 'Variant seç.')

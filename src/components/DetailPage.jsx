@@ -30,7 +30,10 @@ export default function DetailPage({ state, backTo, backLabel, render }) {
     <section className="relative overflow-hidden py-10 sm:py-16">
       <div className="absolute w-[320px] h-[320px] bg-brand-orange/15 rounded-full blur-3xl -top-28 -right-24 pointer-events-none" />
       <div className="relative z-10 max-w-[960px] mx-auto px-5 sm:px-7">
-        <Link to={backTo} className="inline-flex items-center gap-2 font-bold text-[0.92rem] text-inkdim hover:text-primary mb-6">
+        <Link
+          to={backTo}
+          className="inline-flex items-center gap-2 mb-6 px-5 py-2.5 rounded-full font-bold text-[0.92rem] bg-brand-orange-soft text-brand-orange-deep hover:bg-primary hover:text-white hover:-translate-x-0.5 transition-all"
+        >
           <PiArrowLeftBold size={16} /> {backLabel}
         </Link>
 

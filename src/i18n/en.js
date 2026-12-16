@@ -118,6 +118,8 @@ export default {
   },
 
   calc: {
+    roomTitle: 'How much is Leaf Room?',
+    roomIntro: 'Choose how many of you are coming and how long you will stay — the room price updates instantly.',
     seeDetails: 'details',
     chip: 'Calculator',
     title: 'How much will it cost?',
@@ -365,15 +367,24 @@ export default {
     until: 'Ends: {date}',
     vote: 'Vote',
     thanks: 'Your vote is in!',
-    total: { one: '{count} vote in total', other: '{count} votes in total' },
     mine: 'your vote',
     needAccount: 'Log in so your vote counts.',
     onlyMembers: 'Only people with an account can vote.',
     next: 'Next poll',
+    pickOne: 'Pick one answer',
+    pickUpTo: { one: 'Pick up to {count} answer', other: 'Pick up to {count} answers' },
+    picked: { other: '{count} / {max} picked' },
+    change: 'Change my vote',
+    saveChange: 'Save changes',
+    cancel: 'Cancel',
+    final: 'Votes in this poll can’t be changed.',
+    noChange: 'Note: you won’t be able to change your vote later.',
+    total: { one: '{count} person has voted', other: '{count} people have voted' },
   },
 
   errors: {
     POLL_CLOSED: 'This poll has ended.',
+    POLL_TOO_MANY: 'You picked too many answers.',
     POLL_VOTED: 'You have already voted in this poll.',
     GOOGLE_INVALID: 'Google sign-in failed — please try again.',
     GOOGLE_OFF: 'Google sign-in is not set up yet.',
@@ -501,6 +512,7 @@ export default {
     question: "Have a question? Message us and we’ll tell you more.",
     ask: "Message on WhatsApp",
     more: "See more",
+    calculate: 'Calculate the price',
   },
 
   games: {

@@ -541,6 +541,29 @@ describe('slider', () => {
     assert.equal(await ctx.prisma.image.count(), 2)
     assert.deepEqual((await api.get('/api/slides')).body.slides.map((s) => s.title.az), ['C', 'B'])
   })
+
+  it('əlavə şəkillər yalnız ətraflı səhifədə; sıra, çıxarma və silmə', async () => {
+    const [p1, p2, p3] = [await upload(), await upload(), await upload()]
+    const slide = (await createSlide('Leaf', { photoIds: [p1.id, p2.id], calculator: true })).body.slide
+    assert.deepEqual(slide.photos.map((p) => p.id), [p1.id, p2.id])
+
+    // Siyahıda şəkillər yoxdur, ətraflı səhifədə var
+    assert.equal((await api.get('/api/slides')).body.slides[0].photos, undefined)
+    const details = (await api.get(`/api/slides/${slide.id}`)).body.slide
+    assert.deepEqual(details.photos.map((p) => p.id), [p1.id, p2.id])
+    assert.equal(details.calculator, true)
+
+    // Yeni sıra + biri çıxarılır → onun şəkli silinir
+    const res = await api.patch(`/api/admin/slides/${slide.id}`).set(bearer(adminToken)).send({ photoIds: [p3.id, p1.id] })
+    assert.deepEqual(res.body.slide.photos.map((p) => p.id), [p3.id, p1.id])
+    assert.equal((await api.get(p2.url)).status, 404)
+
+    // Başqa slaydın şəkli götürülə bilməz
+    assert.equal((await createSlide('Başqa', { photoIds: [p1.id] })).status, 400)
+
+    assert.equal((await api.delete(`/api/admin/slides/${slide.id}`).set(bearer(adminToken))).status, 204)
+    for (const url of [slide.imageUrl, p1.url, p3.url]) assert.equal((await api.get(url)).status, 404)
+  })
 })
 
 describe('promokodlar', () => {
@@ -2442,46 +2465,78 @@ describe('keçmiş günə unudulmuş sifariş', () => {
 
 describe('səsvermə', () => {
   const L = (az) => ({ az, en: '', ru: '' })
-  const body = { question: L('Hansı film?'), options: [L('A'), L('B')] }
+  const body = { question: L('Hansı film?'), options: [L('A'), L('B'), L('C')] }
   const create = async (token, extra = {}) =>
     (await api.post('/api/admin/polls').set(bearer(token)).send({ ...body, ...extra })).body.poll
+  const voteIn = (poll) => (optionIds, token) => {
+    const req = api.post(`/api/polls/${poll.id}/vote`).send({ optionIds })
+    return token ? req.set(bearer(token)) : req
+  }
 
-  it('yalnız hesabı olan, yalnız bir dəfə səs verir; nəticəni səs verən görür', async () => {
+  it('tək seçim: yalnız hesabı olan, bir dəfə, bir variant; nəticəni səs verən görür', async () => {
     const admin = await createAdmin()
     const poll = await create(admin)
     const [a, b] = poll.options
-    const vote = (optionId) => api.post(`/api/polls/${poll.id}/vote`).send({ optionId })
+    const vote = voteIn(poll)
 
-    const anon = await vote(a.id)
+    const anon = await vote([a.id])
     assert.deepEqual([anon.status, anon.body.error.code], [401, 'AUTH_REQUIRED'])
     const before = (await api.get('/api/polls')).body.polls[0]
-    assert.deepEqual([before.total, before.options[0].votes, before.myOptionId], [null, null, null])
+    assert.deepEqual([before.voters, before.options[0].votes, before.myOptionIds, before.maxChoices], [null, null, [], 1])
 
     const [u1, u2] = await registerMany(2)
-    const ok = await vote(a.id).set(bearer(u1.token))
+    assert.equal((await vote([a.id, b.id], u1.token)).body.error.code, 'POLL_TOO_MANY')
+    const ok = await vote([a.id], u1.token)
     assert.equal(ok.status, 201, JSON.stringify(ok.body))
-    assert.deepEqual([ok.body.poll.total, ok.body.poll.options[0].votes, ok.body.poll.myOptionId], [1, 1, a.id])
-    const again = await vote(b.id).set(bearer(u1.token))
+    assert.deepEqual([ok.body.poll.voters, ok.body.poll.options[0].votes, ok.body.poll.myOptionIds], [1, 1, [a.id]])
+    // Köhnə forma da işləyir
+    const again = await api.post(`/api/polls/${poll.id}/vote`).set(bearer(u1.token)).send({ optionId: b.id })
     assert.deepEqual([again.status, again.body.error.code], [409, 'POLL_VOTED'])
-    assert.equal((await vote('yoxdur').set(bearer(u2.token))).status, 400)
+    assert.equal((await vote(['yoxdur'], u2.token)).status, 400)
     // Eyni anda iki sorğu — yenə bir səs
-    const both = await Promise.all([vote(b.id).set(bearer(u2.token)), vote(b.id).set(bearer(u2.token))])
+    const both = await Promise.all([vote([b.id], u2.token), vote([b.id], u2.token)])
     assert.deepEqual(both.map((r) => r.status).sort(), [201, 409])
 
     const mine = (await api.get('/api/polls').set(bearer(u1.token))).body.polls[0]
-    assert.deepEqual([mine.myOptionId, mine.total], [a.id, 2])
+    assert.deepEqual([mine.myOptionIds, mine.voters], [[a.id], 2])
   })
 
-  it('söndürülən və vaxtı bitən səsvermə görünmür və səs qəbul etmir', async () => {
+  it('çox seçim və səsi dəyişmək', async () => {
+    const admin = await createAdmin()
+    assert.equal((await api.post('/api/admin/polls').set(bearer(admin)).send({ ...body, maxChoices: 4 })).status, 400)
+    const poll = await create(admin, { maxChoices: 2, allowChange: true })
+    const [a, b, c] = poll.options
+    const vote = voteIn(poll)
+    const [u1, u2] = await registerMany(2)
+    assert.equal((await vote([a.id, b.id, c.id], u1.token)).body.error.code, 'POLL_TOO_MANY')
+    assert.equal((await vote([a.id, b.id], u1.token)).status, 201)
+    const r = await vote([a.id], u2.token)
+    // 2 nəfər səs verib; A — ikisi də (100%), B — biri
+    assert.deepEqual([r.body.poll.voters, r.body.poll.options.map((o) => o.votes)], [2, [2, 1, 0]])
+    // Səsini dəyişir
+    const changed = await vote([c.id], u1.token)
+    assert.equal(changed.status, 201)
+    assert.deepEqual([changed.body.poll.voters, changed.body.poll.options.map((o) => o.votes), changed.body.poll.myOptionIds], [2, [1, 0, 1], [c.id]])
+    // Admin dəyişməni bağlayır
+    await api.patch(`/api/admin/polls/${poll.id}`).set(bearer(admin)).send({ allowChange: false })
+    assert.equal((await vote([a.id], u1.token)).body.error.code, 'POLL_VOTED')
+  })
+
+  it('müddət: bitmə vaxtı sonradan dəyişir; söndürülən və vaxtı bitən səs qəbul etmir', async () => {
     const admin = await createAdmin()
     const off = await create(admin)
     const ended = await create(admin, { endsAt: new Date(Date.now() + 60_000).toISOString() })
+    const later = new Date(Date.now() + 3 * 864e5).toISOString()
+    const extended = await api.patch(`/api/admin/polls/${ended.id}`).set(bearer(admin)).send({ endsAt: later })
+    assert.equal(extended.body.poll.endsAt, later)
+    assert.equal((await api.patch(`/api/admin/polls/${ended.id}`).set(bearer(admin)).send({ endsAt: '2020-01-01T00:00:00Z' })).status, 400)
+    assert.equal((await api.patch(`/api/admin/polls/${ended.id}`).set(bearer(admin)).send({ endsAt: null })).body.poll.endsAt, null)
     await api.patch(`/api/admin/polls/${off.id}`).set(bearer(admin)).send({ active: false })
     await ctx.prisma.poll.update({ where: { id: ended.id }, data: { endsAt: new Date(Date.now() - 1000) } })
     assert.deepEqual((await api.get('/api/polls')).body.polls, [])
     const [u] = await registerMany(1)
     for (const p of [off, ended]) {
-      const res = await api.post(`/api/polls/${p.id}/vote`).set(bearer(u.token)).send({ optionId: p.options[0].id })
+      const res = await voteIn(p)([p.options[0].id], u.token)
       assert.equal(res.body.error.code, 'POLL_CLOSED')
     }
     assert.equal((await api.delete(`/api/admin/polls/${off.id}`).set(bearer(admin))).status, 204)
@@ -2493,7 +2548,7 @@ describe('səsvermə', () => {
     assert.equal((await api.post('/api/admin/polls').set(bearer(u.token)).send(body)).status, 403)
     await ctx.prisma.user.update({ where: { id: u.user.id }, data: { role: 'ADMIN', permissions: ['reyler'] } })
     assert.equal((await api.get('/api/admin/polls').set(bearer(u.token))).status, 403)
-    for (const bad of [{ options: [L('A')] }, { options: [L('A'), L('a')] }, { endsAt: '2020-01-01T00:00:00Z' }]) {
+    for (const bad of [{ options: [L('A')] }, { options: [L('A'), L('a')] }, { endsAt: '2020-01-01T00:00:00Z' }, { maxChoices: 0 }]) {
       assert.equal((await api.post('/api/admin/polls').set(bearer(admin)).send({ ...body, ...bad })).status, 400)
     }
   })

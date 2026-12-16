@@ -121,6 +121,8 @@ export default {
   },
 
   calc: {
+    roomTitle: 'Leaf Room neçəyə olacaq?',
+    roomIntro: 'Neçə nəfər gələcəyinizi və neçə saat qalacağınızı seç — otağın qiyməti dərhal hesablanır.',
     seeDetails: 'ətraflı',
     chip: 'Hesablayıcı',
     title: 'Nə qədər ödəyəcəksən?',
@@ -369,15 +371,24 @@ export default {
     until: 'Son vaxt: {date}',
     vote: 'Səs ver',
     thanks: 'Səsin qəbul olundu!',
-    total: { other: 'Cəmi {count} səs' },
     mine: 'sənin səsin',
     needAccount: 'Səsin sayılsın deyə hesabına daxil ol.',
     onlyMembers: 'Yalnız hesabı olanlar səs verə bilər.',
     next: 'Növbəti səsvermə',
+    pickOne: 'Bir cavab seç',
+    pickUpTo: { other: 'Ən çox {count} cavab seç' },
+    picked: { other: '{count} / {max} seçilib' },
+    change: 'Səsimi dəyiş',
+    saveChange: 'Dəyişikliyi saxla',
+    cancel: 'Ləğv et',
+    final: 'Səsini dəyişmək olmur.',
+    noChange: 'Diqqət: səs verəndən sonra dəyişmək olmayacaq.',
+    total: { other: 'Cəmi {count} nəfər səs verib' },
   },
 
   errors: {
     POLL_CLOSED: 'Bu səsvermə bitib.',
+    POLL_TOO_MANY: 'Bu qədər variant seçmək olmaz.',
     POLL_VOTED: 'Bu səsvermədə artıq səs vermisən.',
     GOOGLE_INVALID: 'Google ilə giriş alınmadı — yenidən cəhd et.',
     GOOGLE_OFF: 'Google ilə giriş hələ qurulmayıb.',
@@ -506,6 +517,7 @@ export default {
     question: "Sualın var? Bizə yaz, ətraflı danışaq.",
     ask: "WhatsApp-da yaz",
     more: "Daha çox",
+    calculate: 'Qiyməti hesabla',
   },
 
   games: {

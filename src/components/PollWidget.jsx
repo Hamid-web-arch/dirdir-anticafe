@@ -1,12 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { PiCheckCircleFill, PiCaretRightBold, PiChartBarHorizontalBold, PiSpinnerBold, PiUserPlusBold, PiXBold } from 'react-icons/pi'
+import {
+  PiCheckCircleFill,
+  PiCheckSquareFill,
+  PiSquareBold,
+  PiCaretRightBold,
+  PiChartBarHorizontalBold,
+  PiSpinnerBold,
+  PiUserPlusBold,
+  PiXBold,
+  PiPencilSimpleBold,
+} from 'react-icons/pi'
 import { api, apiEnabled } from '../lib/api.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { useI18n } from '../i18n/index.jsx'
 
 // Səsvermə: aktiv səsvermə varsa, hədiyyə çarxının üstündə düymə görünür; yeni səsvermə ana səhifədə
 // bir dəfə özü açılır. Səs vermək üçün hesab lazımdır; nəticə səs verəndən sonra görünür.
+// maxChoices > 1 — bir neçə variant seçmək olar; allowChange — səsini sonra dəyişmək olar.
 
 const AUTO_OPEN_MS = 6000
 const SEEN_KEY = 'dirdir.pollSeen' // özü açılmış son səsvermənin id-si
@@ -27,6 +38,8 @@ const seen = {
     } catch {}
   },
 }
+
+const hasVoted = (poll) => poll.myOptionIds?.length > 0
 
 export default function PollWidget() {
   const { t } = useI18n()
@@ -50,7 +63,7 @@ export default function PollWidget() {
     if (new URLSearchParams(search).has(OPEN_PARAM)) setOpen(true)
   }, [search])
 
-  const waiting = polls.filter((p) => !p.myOptionId)
+  const waiting = polls.filter((p) => !hasVoted(p))
   const firstId = waiting[0]?.id
   useEffect(() => {
     if (pathname !== '/' || !firstId || seen.get() === firstId) return
@@ -95,10 +108,11 @@ function PollModal({ polls, setPolls, reload, onClose }) {
   const { user, token } = useAuth()
   const { pathname } = useLocation()
   // Əvvəl səs verilməyənlər göstərilir; sıra pəncərə açıq olduqca dəyişmir
-  const [order] = useState(() => [...polls].sort((a, b) => Boolean(a.myOptionId) - Boolean(b.myOptionId)).map((p) => p.id))
+  const [order] = useState(() => [...polls].sort((a, b) => hasVoted(a) - hasVoted(b)).map((p) => p.id))
   const list = order.map((id) => polls.find((p) => p.id === id)).filter(Boolean)
   const [index, setIndex] = useState(0)
-  const [choice, setChoice] = useState(null)
+  const [choice, setChoice] = useState([])
+  const [changing, setChanging] = useState(false) // səsini dəyişir — yenidən seçim ekranı
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [needAccount, setNeedAccount] = useState(false)
@@ -118,20 +132,28 @@ function PollModal({ polls, setPolls, reload, onClose }) {
 
   const poll = list[index % (list.length || 1)]
   if (!poll) return null
-  const voted = Boolean(poll.myOptionId)
+  const multiple = poll.maxChoices > 1
+  const showResults = hasVoted(poll) && !changing
   const next = encodeURIComponent(`${pathname}?${OPEN_PARAM}=1`)
 
+  const toggle = (id) => {
+    setError(null)
+    if (!multiple) return setChoice([id])
+    setChoice((c) => (c.includes(id) ? c.filter((x) => x !== id) : c.length < poll.maxChoices ? [...c, id] : c))
+  }
+
   const vote = async () => {
-    if (!choice || busy) return
+    if (choice.length === 0 || busy) return
     setError(null)
     if (!user) return setNeedAccount(true)
     setBusy(true)
     try {
-      const res = await api(`/polls/${poll.id}/vote`, { method: 'POST', body: { optionId: choice }, token })
+      const res = await api(`/polls/${poll.id}/vote`, { method: 'POST', body: { optionIds: choice }, token })
       setPolls((all) => all.map((p) => (p.id === res.poll.id ? res.poll : p)))
+      setChanging(false)
     } catch (err) {
       setError(err)
-      if (err.code === 'POLL_VOTED') reload()
+      if (err.code === 'POLL_VOTED' || err.code === 'POLL_CLOSED') reload()
     } finally {
       setBusy(false)
     }
@@ -139,7 +161,8 @@ function PollModal({ polls, setPolls, reload, onClose }) {
 
   const goNext = () => {
     setIndex((i) => (i + 1) % list.length)
-    setChoice(null)
+    setChoice([])
+    setChanging(false)
     setError(null)
     setNeedAccount(false)
   }
@@ -170,44 +193,81 @@ function PollModal({ polls, setPolls, reload, onClose }) {
           <h2 id="poll-title" className="font-display font-bold text-[1.4rem] sm:text-[1.6rem] leading-tight mt-3 pr-6 break-words">
             {pick(poll.question)}
           </h2>
-          {poll.endsAt && (
-            <p className="text-[0.85rem] opacity-90 mt-1.5">
-              {t('poll.until', { date: date(poll.endsAt, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) })}
-            </p>
-          )}
+          <p className="text-[0.85rem] opacity-90 mt-1.5">
+            {multiple ? t('poll.pickUpTo', { count: poll.maxChoices }) : t('poll.pickOne')}
+            {poll.endsAt && ` · ${t('poll.until', { date: date(poll.endsAt, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) })}`}
+          </p>
         </div>
 
         <div className="px-5 sm:px-6 pt-5 pb-6">
-          {voted ? (
+          {showResults ? (
             <ul className="flex flex-col gap-2.5">
               {poll.options.map((o, i) => (
-                <ResultBar key={o.id} option={o} total={poll.total} mine={o.id === poll.myOptionId} color={COLORS[i % COLORS.length]} />
+                <ResultBar key={o.id} option={o} voters={poll.voters} mine={poll.myOptionIds.includes(o.id)} color={COLORS[i % COLORS.length]} />
               ))}
             </ul>
           ) : (
-            <div role="radiogroup" aria-labelledby="poll-title" className="flex flex-col gap-2.5">
-              {poll.options.map((o, i) => (
-                <label
-                  key={o.id}
-                  className={`relative flex items-center gap-3 rounded-2xl border-2 px-4 py-3.5 font-bold cursor-pointer transition-all focus-within:ring-4 focus-within:ring-primary/20 ${
-                    choice === o.id ? 'border-primary bg-brand-orange-soft' : 'border-ink/10 hover:border-ink/30'
-                  }`}
-                >
-                  <input type="radio" name={`poll-${poll.id}`} checked={choice === o.id} onChange={() => setChoice(o.id)} className="sr-only" />
-                  <span className={`w-3.5 h-3.5 rounded-full shrink-0 transition-transform ${COLORS[i % COLORS.length]} ${choice === o.id ? 'scale-125' : ''}`} />
-                  <span className="flex-1 min-w-0 break-words">{pick(o.label)}</span>
-                  {choice === o.id && <PiCheckCircleFill size={22} className="text-primary shrink-0" />}
-                </label>
-              ))}
+            <div role={multiple ? 'group' : 'radiogroup'} aria-labelledby="poll-title" className="flex flex-col gap-2.5">
+              {poll.options.map((o, i) => {
+                const on = choice.includes(o.id)
+                const full = multiple && !on && choice.length >= poll.maxChoices
+                return (
+                  <label
+                    key={o.id}
+                    className={`relative flex items-center gap-3 rounded-2xl border-2 px-4 py-3.5 font-bold transition-all focus-within:ring-4 focus-within:ring-primary/20 ${
+                      on ? 'border-primary bg-brand-orange-soft' : full ? 'border-ink/10 opacity-50' : 'border-ink/10 hover:border-ink/30 cursor-pointer'
+                    }`}
+                  >
+                    <input
+                      type={multiple ? 'checkbox' : 'radio'}
+                      name={`poll-${poll.id}`}
+                      checked={on}
+                      disabled={full}
+                      onChange={() => toggle(o.id)}
+                      className="sr-only"
+                    />
+                    <span className={`w-3.5 h-3.5 rounded-full shrink-0 transition-transform ${COLORS[i % COLORS.length]} ${on ? 'scale-125' : ''}`} />
+                    <span className="flex-1 min-w-0 break-words">{pick(o.label)}</span>
+                    {multiple ? (
+                      on ? (
+                        <PiCheckSquareFill size={22} className="text-primary shrink-0" />
+                      ) : (
+                        <PiSquareBold size={20} className="text-ink/25 shrink-0" />
+                      )
+                    ) : (
+                      on && <PiCheckCircleFill size={22} className="text-primary shrink-0" />
+                    )}
+                  </label>
+                )
+              })}
+              {multiple && (
+                <p className="text-[0.8rem] text-inkdim text-right font-semibold">{t('poll.picked', { count: choice.length, max: poll.maxChoices })}</p>
+              )}
             </div>
           )}
 
           <div aria-live="polite" className="mt-5 text-center">
             {error && <p className="text-[0.88rem] font-semibold text-brand-pink-deep mb-3">{errorText(error)}</p>}
-            {voted ? (
-              <p className="font-bold text-brand-teal-deep">
-                {t('poll.thanks')} <span className="text-inkdim font-semibold">{t('poll.total', { count: poll.total })}</span>
-              </p>
+            {showResults ? (
+              <>
+                <p className="font-bold text-brand-teal-deep">
+                  {t('poll.thanks')} <span className="text-inkdim font-semibold">{t('poll.total', { count: poll.voters })}</span>
+                </p>
+                {poll.allowChange ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChoice(poll.myOptionIds)
+                      setChanging(true)
+                    }}
+                    className="inline-flex items-center gap-1.5 mt-3 px-5 py-2.5 rounded-full font-bold text-[0.88rem] border-2 border-ink/15 hover:border-ink"
+                  >
+                    <PiPencilSimpleBold size={15} /> {t('poll.change')}
+                  </button>
+                ) : (
+                  <p className="text-[0.8rem] text-inkdim mt-1.5">{t('poll.final')}</p>
+                )}
+              </>
             ) : needAccount && !user ? (
               <div className="wheel-prize">
                 <p className="font-bold mb-3">{t('poll.needAccount')}</p>
@@ -233,17 +293,23 @@ function PollModal({ polls, setPolls, reload, onClose }) {
                 <button
                   type="button"
                   onClick={vote}
-                  disabled={!choice || busy}
+                  disabled={choice.length === 0 || busy}
                   className="inline-flex items-center justify-center gap-2 w-full px-8 py-3.5 rounded-full font-bold bg-primary text-white enabled:shadow-cta enabled:hover:-translate-y-0.5 transition-all disabled:opacity-40"
                 >
                   {busy && <PiSpinnerBold size={18} className="animate-spin" />}
-                  {t('poll.vote')}
+                  {changing ? t('poll.saveChange') : t('poll.vote')}
                 </button>
+                {changing && (
+                  <button type="button" onClick={() => setChanging(false)} className="mt-2 font-bold text-[0.85rem] text-inkdim hover:text-ink">
+                    {t('poll.cancel')}
+                  </button>
+                )}
                 {!user && <p className="text-[0.8rem] text-inkdim mt-2">{t('poll.onlyMembers')}</p>}
+                {user && !changing && !poll.allowChange && <p className="text-[0.8rem] text-inkdim mt-2">{t('poll.noChange')}</p>}
               </>
             )}
             {list.length > 1 && (
-              <button type="button" onClick={goNext} className="inline-flex items-center gap-1 mt-4 font-bold text-[0.88rem] text-inkdim hover:text-ink">
+              <button type="button" onClick={goNext} className="flex items-center gap-1 mx-auto mt-4 font-bold text-[0.88rem] text-inkdim hover:text-ink">
                 {t('poll.next')} <PiCaretRightBold size={14} />
               </button>
             )}
@@ -254,10 +320,10 @@ function PollModal({ polls, setPolls, reload, onClose }) {
   )
 }
 
-// Nəticə zolağı: 0-dan faizinə qədər dolur
-function ResultBar({ option, total, mine, color }) {
+// Nəticə zolağı: 0-dan faizinə qədər dolur (faiz — səs verənlərin neçəsi bu variantı seçib)
+function ResultBar({ option, voters, mine, color }) {
   const { pick, t } = useI18n()
-  const percent = total ? Math.round((option.votes / total) * 100) : 0
+  const percent = voters ? Math.round((option.votes / voters) * 100) : 0
   const [width, setWidth] = useState(0)
   useEffect(() => {
     const id = setTimeout(() => setWidth(percent), 50)
