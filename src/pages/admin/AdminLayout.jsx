@@ -6,6 +6,7 @@ import { useTheme } from '../../theme/ThemeContext.jsx'
 import { Spinner, useAdminApi } from './ui.jsx'
 import { useSeo } from '../../lib/seo.js'
 import { GROUPS, SECTIONS, canSee, visibleSections } from './sections.js'
+import { business } from '../../data/business.js'
 
 const footerBtn = 'p-2 rounded-lg text-inkdim hover:text-ink hover:bg-ink/5'
 
@@ -89,7 +90,7 @@ function Sidebar({ unread, sections }) {
     <aside className="sticky top-0 z-40 bg-card border-b lg:border-b-0 lg:border-r border-ink/10 lg:h-screen lg:flex lg:flex-col">
       <div className="flex items-center gap-2.5 px-4 lg:px-5 py-3 lg:py-5">
         <Link to="/admin" className="flex items-center gap-2.5 min-w-0 flex-1">
-          <img src="/logo.webp" alt="DırDır" width="520" height="313" className="h-9 w-auto dark:bg-white/90 dark:rounded-lg dark:px-1" />
+          <img src={business.logo.src} alt="DırDır" width={business.logo.width} height={business.logo.height} className="h-11 w-auto dark:bg-white/90 dark:rounded-lg dark:px-1" />
           <span className="font-display font-bold text-[1.05rem] leading-tight truncate">Admin panel</span>
         </Link>
         <button

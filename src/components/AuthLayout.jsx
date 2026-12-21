@@ -4,6 +4,7 @@ import Reveal from './Reveal.jsx'
 import hallImg from '../assets/upper-hal.jpeg'
 import { useI18n } from '../i18n/index.jsx'
 import { useSiteImage } from '../lib/site.js'
+import { business } from '../data/business.js'
 
 // Giriş və qeydiyyat səhifələrinin ümumi çərçivəsi: solda foto paneli, sağda forma.
 // imageKey: admin paneldə "Görünüş" bölməsindən dəyişən şəkil (login / register); yoxdursa standart foto.
@@ -22,7 +23,7 @@ export default function AuthLayout({ title, subtitle, panelTitle, panelText, chi
               <div className="absolute inset-0 bg-gradient-to-t from-night/90 via-night/40 to-night/10" />
               <div className="relative">
                 <span className="inline-block bg-white/95 rounded-2xl px-3 py-2">
-                  <img src="/logo.webp" alt="DırDır Anticafe" width="520" height="313" className="h-12 w-auto" />
+                  <img src={business.logo.src} alt="DırDır Anticafe" width={business.logo.width} height={business.logo.height} className="h-16 w-auto" />
                 </span>
                 {/* Başlıq deyil, şəkil üstündəki şüar — səhifənin yeganə əsas başlığı sağdakı h1-dir */}
                 <p className="font-display font-bold text-[1.8rem] leading-tight mt-4 mb-2">{panelTitle}</p>

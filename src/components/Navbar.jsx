@@ -13,7 +13,7 @@ import {
   PiMoonBold,
 } from 'react-icons/pi'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { visitUrl } from '../data/business.js'
+import { business, visitUrl } from '../data/business.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { useI18n, LANGUAGES } from '../i18n/index.jsx'
 import { assetUrl } from '../lib/api.js'
@@ -59,7 +59,7 @@ export default function Navbar() {
     <header className="sticky top-0 z-50 bg-bg/90 backdrop-blur border-b border-ink/10">
       <div className="max-w-[1120px] mx-auto flex items-center justify-between gap-3 px-5 sm:px-7 py-3.5 sm:py-4">
         <Link to="/" className="flex items-center shrink-0" aria-label="DırDır Anticafe">
-          <img src="/logo.webp" alt="DırDır Anticafe" width="520" height="313" className="h-11 sm:h-14 w-auto dark:bg-white/90 dark:rounded-xl dark:px-1.5 dark:py-0.5" />
+          <img src={business.logo.src} alt="DırDır Anticafe" width={business.logo.width} height={business.logo.height} className="h-[60px] sm:h-[84px] -my-2 sm:-my-3.5 w-auto dark:bg-white/90 dark:rounded-xl dark:px-1.5 dark:py-0.5" />
         </Link>
 
         <nav aria-label={t('nav.main')} className="hidden lg:block">
