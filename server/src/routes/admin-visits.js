@@ -9,6 +9,7 @@ import { bakuDay, visitMinutes, visitPrice, publicVisit, paymentSplit } from '..
 import { visitListQuerySchema, visitCreateSchema, visitUpdateSchema, visitEndSchema, personLeaveSchema } from '../validation.js'
 import { clubSnapshot } from '../club.js'
 import { prizeEffect, spinExpired } from '../wheel.js'
+import { openVisitsReport } from '../open-visits.js'
 
 // Günün hesabatı: admin hər gələn sifarişi (seansı) başladır və bitirir.
 // Bir sifarişdə bir neçə nəfər ola bilər: DırDır Club üzvləri (hər biri öz statusu ilə) və qonaqlar.
@@ -187,6 +188,11 @@ async function findVisit(id) {
 const loadVisit = (id) => prisma.visit.findUnique({ where: { id }, include: withUser })
 
 // Bir günün seansları + yekun. Davam edən seansların məbləğini klient canlı hesablayır.
+// Bağlanmamış sifarişlər (admin paneldəki xəbərdarlıq zolağı): köhnə günlərdən qalanlar, 23:00-dan sonra bu günün açıqları da
+adminVisitsRouter.get('/visits/open', async (req, res) => {
+  res.json(await openVisitsReport())
+})
+
 adminVisitsRouter.get('/visits', async (req, res) => {
   const today = bakuDay()
   const { day = today } = visitListQuerySchema.parse(req.query)

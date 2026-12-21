@@ -2567,6 +2567,68 @@ describe('saytın şriftləri', () => {
   })
 })
 
+describe('bağlanmamış sifariş xəbərdarlığı', () => {
+  const daysAgo = (d) => new Date(Date.now() - d * 86_400_000).toISOString()
+
+  it('köhnə gündən açıq qalan sifariş admin paneldə görünür; 23:00-dan sonra adminlərə gündə bir email gedir', async () => {
+    const { notifyOpenVisits } = await import('../src/open-visits.js')
+    const { bakuDay } = await import('../src/visits.js')
+    const admin = await createAdmin()
+    const old = await api.post('/api/admin/visits').set(bearer(admin)).send({ name: 'Unudulan', startedAt: daysAgo(3) })
+    assert.equal(old.status, 201)
+    const closed = await api.post('/api/admin/visits').set(bearer(admin)).send({ name: 'Bitən', startedAt: daysAgo(2) })
+    assert.equal((await api.post(`/api/admin/visits/${closed.body.visit.id}/end`).set(bearer(admin)).send({ paymentMethod: 'cash', endedAt: daysAgo(1.95) })).status, 200)
+
+    // Admin paneldəki zolaq: yalnız açıq qalan köhnə sifariş
+    const open = await api.get('/api/admin/visits/open').set(bearer(admin))
+    assert.equal(open.status, 200)
+    assert.deepEqual(open.body.visits.map((v) => v.name), ['Unudulan'])
+    const [u] = await registerMany(1)
+    assert.equal((await api.get('/api/admin/visits/open').set(bearer(u.token))).status, 403)
+
+    // Bakı vaxtı ilə bu gün 12:00 və 23:30
+    const [y, m, d] = bakuDay().split('-').map(Number)
+    const noon = new Date(Date.UTC(y, m - 1, d, 8, 0))
+    const late = new Date(Date.UTC(y, m - 1, d, 19, 30))
+    mailbox.length = 0
+    assert.equal((await notifyOpenVisits(noon)).reason, 'early')
+    assert.equal(mailbox.length, 0)
+
+    const first = await notifyOpenVisits(late)
+    assert.equal(first.sent, true)
+    assert.deepEqual(mailbox.map((mail) => mail.to), ['admin@dirdir.az']) // adi istifadəçiyə getmir
+    assert.match(mailbox[0].subject, /Bağlanmamış sifariş: 1/)
+    assert.match(mailbox[0].text, /Unudulan/)
+    assert.doesNotMatch(mailbox[0].text, /Bitən/)
+
+    // Eyni gün ikinci dəfə — məktub getmir (həm server özü, həm cədvəl çağırsa da)
+    assert.equal((await notifyOpenVisits(late)).reason, 'already-sent')
+    assert.equal((await api.post('/api/cron/open-visits')).status, 200)
+    assert.equal(mailbox.length, 1)
+
+    // Sifariş bağlananda heç nə qalmır
+    assert.equal((await api.post(`/api/admin/visits/${old.body.visit.id}/end`).set(bearer(admin)).send({ paymentMethod: 'card', endedAt: daysAgo(2.9) })).status, 200)
+    assert.deepEqual((await api.get('/api/admin/visits/open').set(bearer(admin))).body.visits, [])
+    assert.equal((await notifyOpenVisits(new Date(late.getTime() + 86_400_000))).reason, 'none')
+  })
+})
+
+describe('Yeni il rejimi', () => {
+  it('standart açıqdır; admin bağlayır və açır, adi istifadəçi dəyişə bilmir', async () => {
+    const admin = await createAdmin()
+    const save = (on, who = admin) => api.put('/api/admin/new-year').set(bearer(who)).send({ on })
+    assert.equal((await api.get('/api/site')).body.newYear, true)
+    assert.equal((await save(false)).body.on, false)
+    assert.equal((await api.get('/api/site')).body.newYear, false)
+    assert.equal((await api.get('/api/admin/new-year').set(bearer(admin))).body.on, false)
+    assert.equal((await save(true)).body.on, true)
+    assert.equal((await api.get('/api/site')).body.newYear, true)
+    assert.equal((await save('yes')).status, 400)
+    const [u] = await registerMany(1)
+    assert.equal((await save(false, u.token)).status, 403)
+  })
+})
+
 describe('slayderin müddəti', () => {
   it('standart 3 saniyədir; admin dəyişir', async () => {
     const admin = await createAdmin()

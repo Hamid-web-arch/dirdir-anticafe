@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { PiUploadSimpleBold, PiArrowCounterClockwiseBold, PiArrowSquareOutBold, PiVideoCameraBold, PiTrashBold } from 'react-icons/pi'
+import { PiUploadSimpleBold, PiArrowCounterClockwiseBold, PiArrowSquareOutBold, PiVideoCameraBold, PiTrashBold, PiSnowflakeBold } from 'react-icons/pi'
 import defaultImage from '../../assets/upper-hal.jpeg'
 import { assetUrl } from '../../lib/api.js'
-import { setSiteImagesCache, setHeroVideoCache } from '../../lib/site.js'
+import { setSiteImagesCache, setHeroVideoCache, setNewYearCache } from '../../lib/site.js'
+import { business } from '../../data/business.js'
+import Switch from '../../components/Switch.jsx'
 import { useAdminApi, card, Button, ErrorBox, Spinner } from './ui.jsx'
 import FontPicker from './FontPicker.jsx'
 import { useConfirm } from '../../components/ConfirmDialog.jsx'
@@ -37,6 +39,7 @@ export default function AdminAppearance() {
 
   return (
     <div className="flex flex-col gap-4">
+      <NewYearMode />
       <FontPicker />
       <HeroVideoSlot />
       <p className="text-inkdim">Giriş və qeydiyyat səhifələrinin sol tərəfindəki şəkil. Şəkil qoyulmasa, standart foto göstərilir.</p>
@@ -205,6 +208,66 @@ function HeroVideoSlot() {
         MP4 (tövsiyə olunur), MOV və ya WebM, ən çox 30 MB. Səssiz, təkrarlanaraq oynayır. Telefonla gələnlər üçün qısa (10–20 saniyə) və
         yüngül (5–10 MB) video yaxşıdır — böyük video saytı yavaşladır. Yazılar videonun üstündə oxunsun deyə üstünə açıq pərdə çəkilir.
       </p>
+    </div>
+  )
+}
+
+// Yeni il rejimi: bir düymə ilə Yeni il loqosu və qar yağması açılır / bağlanır. Basan kimi yadda qalır.
+function NewYearMode() {
+  const request = useAdminApi()
+  const [on, setOn] = useState(null) // null — yüklənir
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    request('/admin/new-year')
+      .then((d) => setOn(d.on))
+      .catch(setError)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const toggle = async (next) => {
+    setBusy(true)
+    setError(null)
+    try {
+      const d = await request('/admin/new-year', { method: 'PUT', body: { on: next } })
+      setOn(d.on)
+      setNewYearCache(d.on) // loqo admin paneldə də dərhal dəyişsin
+    } catch (err) {
+      setError(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const logo = on ? business.newYearLogo : business.logo
+
+  return (
+    <div className={`${card} flex flex-col gap-4`}>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="flex items-center gap-2 font-display font-bold text-[1.15rem]">
+            <PiSnowflakeBold size={20} className="text-primary" /> Yeni il rejimi
+          </h2>
+          <p className="text-[0.85rem] text-inkdim mt-1">
+            Açıq olanda saytda Yeni il loqosu görünür və qar yağır. Bağlayanda adi loqo qayıdır, qar dayanır.
+          </p>
+        </div>
+        {on !== null && <Switch checked={on} onChange={toggle} disabled={busy} label="Yeni il rejimi" />}
+      </div>
+      <ErrorBox error={error} />
+      {on === null ? (
+        !error && <Spinner />
+      ) : (
+        <div className="flex items-center gap-4 flex-wrap">
+          <span className="inline-flex items-center justify-center bg-white rounded-2xl border border-ink/10 px-4 py-3">
+            <img src={logo.src} alt="" width={logo.width} height={logo.height} className="h-16 w-auto" />
+          </span>
+          <span className={`text-[0.85rem] font-bold px-3 py-1.5 rounded-full ${on ? 'bg-brand-orange-soft text-primary' : 'bg-ink/5 text-inkdim'}`}>
+            {busy ? 'Yadda saxlanır…' : on ? 'Açıqdır — saytda Yeni il loqosu və qar var' : 'Bağlıdır — adi loqo göstərilir'}
+          </span>
+        </div>
+      )}
     </div>
   )
 }

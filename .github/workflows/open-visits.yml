@@ -1,0 +1,20 @@
+# Hər gün 23:00-dan sonra (Bakı vaxtı) bağlanmamış sifarişləri yoxlayır: varsa, server adminlərə email göndərir.
+# Render-in pulsuz serveri boş olanda yatır — bu cədvəl onu oyadır. Server gündə ən çox bir məktub göndərir,
+# ona görə iki dəfə çağırmaq (gecikmə olsa da) zərərsizdir. GitHub-da Actions → "Open visits check" → Run workflow ilə əl ilə də işə salmaq olar.
+name: Open visits check
+
+on:
+  schedule:
+    - cron: '5 19 * * *' # 23:05 Bakı vaxtı (UTC+4)
+    - cron: '40 19 * * *' # 23:40 — ilk cəhd gecikəndə və ya server oyanmayanda
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Serveri oyat və yoxlamanı çağır
+        run: |
+          curl -fsS --retry 6 --retry-delay 20 --retry-all-errors --max-time 90 https://dirdir-api.onrender.com/api/health > /dev/null
+          curl -fsS --retry 3 --retry-delay 15 --retry-all-errors --max-time 90 -X POST https://dirdir-api.onrender.com/api/cron/open-visits

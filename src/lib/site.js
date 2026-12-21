@@ -2,9 +2,28 @@ import { useEffect, useState } from 'react'
 import { api, apiEnabled, assetUrl } from './api.js'
 import { applyFonts } from './fonts.js'
 
-// Admin paneldən dəyişən sayt məzmunu: şəkillər (giriş / qeydiyyat) və ana səhifənin fon videosu.
+// Admin paneldən dəyişən sayt məzmunu: şəkillər (giriş / qeydiyyat), ana səhifənin fon videosu və Yeni il rejimi.
 // Bir dəfə yüklənir, səhifələr arasında yaddaşda qalır.
-let cache = null // { images, heroVideo }
+
+// Yeni il rejimi server cavab verənə qədər son görünən halda qalır (loqo gözün qabağında dəyişməsin)
+const NEW_YEAR_STORAGE = 'dirdir.newYear'
+function savedNewYear() {
+  try {
+    const v = localStorage.getItem(NEW_YEAR_STORAGE)
+    return v === null ? true : v === '1'
+  } catch {
+    return true
+  }
+}
+function rememberNewYear(on) {
+  try {
+    localStorage.setItem(NEW_YEAR_STORAGE, on ? '1' : '0')
+  } catch {}
+}
+
+const empty = () => ({ images: {}, heroVideo: null, newYear: savedNewYear() })
+
+let cache = null // { images, heroVideo, newYear }
 let pending = null
 const listeners = new Set()
 
@@ -12,9 +31,15 @@ function load() {
   pending ??= api('/site')
     .then((site) => {
       if (site.fonts) applyFonts(site.fonts)
-      return (cache = { images: site.images ?? {}, heroVideo: site.heroVideo ?? null })
+      const newYear = typeof site.newYear === 'boolean' ? site.newYear : savedNewYear()
+      rememberNewYear(newYear)
+      return (cache = { images: site.images ?? {}, heroVideo: site.heroVideo ?? null, newYear })
     })
-    .catch(() => (cache = { images: {}, heroVideo: null }))
+    .then((c) => {
+      listeners.forEach((fn) => fn(c))
+      return c
+    })
+    .catch(() => (cache = empty()))
   return pending
 }
 
@@ -22,14 +47,18 @@ function load() {
 export const loadSite = () => apiEnabled && load()
 
 function update(next) {
-  cache = { ...(cache ?? { images: {}, heroVideo: null }), ...next }
+  cache = { ...(cache ?? empty()), ...next }
   pending = Promise.resolve(cache)
   listeners.forEach((fn) => fn(cache))
 }
 
-// Admin şəkli / videonu dəyişəndə sayt dərhal yenisini göstərsin
+// Admin şəkli / videonu / rejimi dəyişəndə sayt dərhal yenisini göstərsin
 export const setSiteImagesCache = (images) => update({ images })
 export const setHeroVideoCache = (heroVideo) => update({ heroVideo })
+export const setNewYearCache = (newYear) => {
+  rememberNewYear(newYear)
+  update({ newYear })
+}
 
 function useSite() {
   const [site, setSite] = useState(cache)
@@ -53,4 +82,10 @@ export function useSiteImage(key) {
 export function useHeroVideo() {
   const url = useSite()?.heroVideo
   return url ? assetUrl(url) : null
+}
+
+// Yeni il rejimi açıqdırmı (Yeni il loqosu + qar)
+export function useNewYear() {
+  const site = useSite()
+  return site ? site.newYear : savedNewYear()
 }

@@ -2,9 +2,10 @@
 
 export const business = {
   name: 'DırDır Anticafe',
-  // Saytdakı loqo (menyu, giriş səhifələri, admin panel). Bayramdan sonra köhnəyə qaytarmaq üçün:
-  // { src: '/logo.webp', width: 520, height: 313 }
-  logo: { src: '/logo-yeni-il.webp', width: 640, height: 448 },
+  // Saytdakı loqo (menyu, giriş səhifələri, admin panel). Hansının görünəcəyini admin paneldəki
+  // "Yeni il rejimi" düyməsi seçir — src/components/SiteLogo.jsx
+  logo: { src: '/logo.webp', width: 520, height: 313 },
+  newYearLogo: { src: '/logo-yeni-il.webp', width: 640, height: 448 },
   instagramHandle: '@dirdiranticafe',
   instagramUrl: 'https://www.instagram.com/dirdiranticafe/',
   // WhatsApp nömrəsi: yalnız rəqəmlər, ölkə kodu ilə, + olmadan (məs. '994501234567').

@@ -12,8 +12,9 @@ import { promoRouter } from './routes/promo.js'
 import { getPricing } from './pricing.js'
 import { gamesRouter } from './routes/games.js'
 import { adminContentRouter } from './routes/admin-content.js'
-import { getSiteImages, getHeroVideo, getFonts } from './site.js'
+import { getSiteImages, getHeroVideo, getFonts, getNewYear } from './site.js'
 import { serveVideo } from './videos.js'
+import { notifyOpenVisits } from './open-visits.js'
 import { wheelRouter, adminWheelRouter } from './routes/wheel.js'
 import { pollsRouter, adminPollsRouter } from './routes/polls.js'
 import { clubRouter, adminClubRouter } from './routes/club.js'
@@ -99,8 +100,15 @@ export function createApp() {
 
   // Admin paneldən dəyişən şəkillər (giriş / qeydiyyat)
   app.get('/api/site', async (req, res) => {
-    const [images, heroVideo, fonts] = await Promise.all([getSiteImages(), getHeroVideo(), getFonts()])
-    res.json({ images, heroVideo, fonts })
+    const [images, heroVideo, fonts, newYear] = await Promise.all([getSiteImages(), getHeroVideo(), getFonts(), getNewYear()])
+    res.json({ images, heroVideo, fonts, newYear })
+  })
+
+  // Gündəlik yoxlama (GitHub Actions cədvəli çağırır): 23:00-dan sonra bağlanmamış sifariş varsa — adminlərə email.
+  // Açar lazım deyil: heç nə qaytarmır, 23:00-dan əvvəl heç nə etmir və gündə ən çox bir məktub göndərir.
+  app.post('/api/cron/open-visits', async (req, res) => {
+    const { sent } = await notifyOpenVisits()
+    res.json({ ok: true, sent })
   })
 
   // Rəy və təkliflər — hər kəs yaza bilər; daxil olubsa, kimin yazdığı da saxlanır

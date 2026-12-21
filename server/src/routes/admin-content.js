@@ -5,7 +5,7 @@ import { HttpError } from '../middleware/error.js'
 import { requirePermission } from '../permissions.js'
 import { processImage, rawImage } from '../images.js'
 import { publicGame } from './games.js'
-import { getSiteImages, siteImageSettingKey, getHeroVideo, HERO_VIDEO_KEY, getFonts, saveFonts, fontsSchema } from '../site.js'
+import { getSiteImages, siteImageSettingKey, getHeroVideo, HERO_VIDEO_KEY, getFonts, saveFonts, fontsSchema, getNewYear, saveNewYear, newYearSchema } from '../site.js'
 import { rawVideo, checkVideo } from '../videos.js'
 import { emailConfigured, sendMail } from '../mail.js'
 import {
@@ -165,6 +165,18 @@ adminContentRouter.get('/fonts', async (req, res) => {
 
 adminContentRouter.put('/fonts', async (req, res) => {
   res.json({ fonts: await saveFonts(fontsSchema.parse(req.body)) })
+})
+
+// ---------- Yeni il rejimi (loqo + qar) ----------
+
+adminContentRouter.use('/new-year', requirePermission('gorunus'))
+
+adminContentRouter.get('/new-year', async (req, res) => {
+  res.json({ on: await getNewYear() })
+})
+
+adminContentRouter.put('/new-year', async (req, res) => {
+  res.json({ on: await saveNewYear(newYearSchema.parse(req.body).on) })
 })
 
 // ---------- Ana səhifənin fon videosu ----------

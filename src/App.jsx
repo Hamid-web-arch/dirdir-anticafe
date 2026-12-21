@@ -5,6 +5,8 @@ import Footer from './components/Footer.jsx'
 import MobileActionBar from './components/MobileActionBar.jsx'
 import GiftWheel from './components/GiftWheel.jsx'
 import PollWidget from './components/PollWidget.jsx'
+import Snowfall from './components/Snowfall.jsx'
+import { useNewYear } from './lib/site.js'
 import ScrollToTop from './components/ScrollToTop.jsx'
 import Home from './pages/Home.jsx'
 import Arena from './pages/Arena.jsx'
@@ -43,6 +45,7 @@ export default function App() {
   const { t } = useI18n()
   // Admin panel tam ekrandır: saytın menyusu, footeri və WhatsApp düyməsi orada göstərilmir
   const isAdmin = useLocation().pathname.startsWith('/admin')
+  const newYear = useNewYear()
   return (
     <div className="font-body text-ink">
       <ScrollToTop />
@@ -98,6 +101,7 @@ export default function App() {
           <MobileActionBar />
           <GiftWheel />
           <PollWidget />
+          {newYear && <Snowfall />}
         </>
       )}
     </div>

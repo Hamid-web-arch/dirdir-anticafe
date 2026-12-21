@@ -53,6 +53,7 @@ import { formatAzDate } from '../../i18n/index.jsx'
 import { tierStyle } from '../../lib/club.js'
 import { useAdminApi, card, Button, ConfirmButton, Label, TextInput, ErrorBox, Spinner } from './ui.jsx'
 import { useConfirm } from '../../components/ConfirmDialog.jsx'
+import { VISITS_CHANGED } from './OpenVisitsAlert.jsx'
 
 // Məbləğ: 4 → "4₼", 5.5 → "5.50₼"
 const money = (n) => `${Number.isInteger(n) ? n : n.toFixed(2)}₼`
@@ -220,10 +221,12 @@ export default function AdminDailyReport() {
       return { ...d, visits: visits.sort((a, b) => new Date(a.startedAt) - new Date(b.startedAt)) }
     })
     setDaysVersion((v) => v + 1)
+    window.dispatchEvent(new Event(VISITS_CHANGED)) // bağlanmamış sifariş xəbərdarlığı yenilənsin
   }
   const remove = (id) => {
     setData((d) => ({ ...d, visits: d.visits.filter((v) => v.id !== id) }))
     setDaysVersion((v) => v + 1)
+    window.dispatchEvent(new Event(VISITS_CHANGED)) // bağlanmamış sifariş xəbərdarlığı yenilənsin
   }
 
   const visits = data?.visits ?? []

@@ -43,3 +43,19 @@ export async function saveFonts(fonts) {
   )
   return getFonts()
 }
+
+// Yeni il rejimi: açıq olanda saytda Yeni il loqosu və qar yağması görünür.
+// AppSetting "mode.newYear" = "1" / "0". Heç saxlanmayıbsa açıqdır (bayram mövsümü).
+const NEW_YEAR_KEY = 'mode.newYear'
+export const newYearSchema = z.object({ on: z.boolean() })
+
+export async function getNewYear() {
+  const row = await prisma.appSetting.findUnique({ where: { key: NEW_YEAR_KEY } })
+  return row ? row.value === '1' : true
+}
+
+export async function saveNewYear(on) {
+  const value = on ? '1' : '0'
+  await prisma.appSetting.upsert({ where: { key: NEW_YEAR_KEY }, create: { key: NEW_YEAR_KEY, value }, update: { value } })
+  return on
+}
