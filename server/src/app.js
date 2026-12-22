@@ -53,6 +53,11 @@ export function createApp() {
   )
   app.use(express.json({ limit: '50kb' }))
 
+  // Oyadıcı (UptimeRobot) üçün: serveri oyaq saxlayır, bazaya toxunmur — Neon-un pulsuz limiti yeyilmir
+  app.get('/api/ping', (req, res) => {
+    res.json({ ok: true })
+  })
+
   app.get('/api/health', async (req, res) => {
     await prisma.$queryRaw`SELECT 1`
     res.json({ ok: true })

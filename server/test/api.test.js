@@ -72,6 +72,12 @@ beforeEach(() => {
 })
 
 describe('ümumi', () => {
+  it('ping bazasız cavab verir', async () => {
+    const res = await api.get('/api/ping')
+    assert.equal(res.status, 200)
+    assert.deepEqual(res.body, { ok: true })
+  })
+
   it('health bazaya çatır', async () => {
     const res = await api.get('/api/health')
     assert.equal(res.status, 200)
