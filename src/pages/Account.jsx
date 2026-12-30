@@ -14,6 +14,7 @@ import {
   PiBellRingingBold,
   PiCoffeeBold,
   PiGiftBold,
+  PiClockBold,
   PiIdentificationCardBold,
   PiCopyBold,
   PiCheckBold,
@@ -29,6 +30,7 @@ import { useAuth } from '../auth/AuthContext.jsx'
 import { api, assetUrl } from '../lib/api.js'
 import { formatPhone, phoneDigits, isPhone, MIN_PASSWORD, fieldMessage } from '../lib/forms.js'
 import { useI18n } from '../i18n/index.jsx'
+import { prizeIcon, waitText } from '../lib/prizeEffect.js'
 import { useSeo } from '../lib/seo.js'
 import { tierStyle } from '../lib/club.js'
 import { usePricing } from '../pricing/PricingContext.jsx'
@@ -667,11 +669,16 @@ function Gifts() {
   const { t, pick, date } = useI18n()
   const { user, token } = useAuth()
   const [spins, setSpins] = useState(null)
+  const [wheel, setWheel] = useState(null)
 
   useEffect(() => {
     let cancelled = false
     api('/wheel', { token })
-      .then((d) => !cancelled && setSpins(d.me?.spins ?? []))
+      .then((d) => {
+        if (cancelled) return
+        setSpins(d.me?.spins ?? [])
+        setWheel(d)
+      })
       .catch(() => !cancelled && setSpins([]))
     return () => {
       cancelled = true
@@ -683,6 +690,8 @@ function Gifts() {
   const open = spins.filter((s) => !s.usedAt && !s.expired)
   const old = spins.filter((s) => s.usedAt || s.expired)
   const shown = showOld ? spins : open
+  const nextAt = wheel?.me?.nextSpinAt && new Date(wheel.me.nextSpinAt) > new Date() ? wheel.me.nextSpinAt : null
+  const nextSpin = !wheel?.enabled ? null : open.length ? t('account.nextSpinAfterGift') : nextAt ? t('account.nextSpinIn', { time: waitText(nextAt, t) }) : t('account.nextSpinNow')
 
   return (
     <div className={card}>
@@ -695,16 +704,22 @@ function Gifts() {
       {open.length === 0 && !showOld && <p className="text-[0.9rem] text-inkdim">{t('account.giftsNone')}</p>}
       <ul className="flex flex-col gap-2">
         {shown.map((s) => (
-          <li key={s.id} className={`flex items-center gap-3 rounded-2xl border border-ink/10 px-4 py-3 ${s.usedAt || s.expired ? 'opacity-60' : ''}`}>
-            <span className="text-[1.3rem]" aria-hidden="true">
-              🎁
+          <li key={s.id} className={`flex items-start gap-3 rounded-2xl border border-ink/10 px-4 py-3 ${s.usedAt || s.expired ? 'opacity-60' : ''}`}>
+            <span className="text-[1.3rem] leading-tight" aria-hidden="true">
+              {prizeIcon(s.effect?.kind)}
             </span>
             <span className="flex-1 min-w-0">
               <span className={`block font-bold ${s.usedAt || s.expired ? 'line-through' : ''}`}>{pick(s.prize)}</span>
               <span className="block text-[0.78rem] text-inkdim">
-                {date(s.createdAt)}
-                {!s.usedAt && !s.expired && s.expiresAt && ` · ${t('account.giftUntil', { date: date(s.expiresAt) })}`}
+                {t('account.giftWon', { date: date(s.createdAt) })}
+                {s.expiresAt && ` · ${t('account.giftLastDay', { date: date(s.expiresAt) })}`}
               </span>
+              {!s.usedAt && !s.expired && pick(s.prize.terms) && (
+                <details className="mt-1">
+                  <summary className="text-[0.78rem] font-bold text-primary cursor-pointer">{t('account.giftTerms')}</summary>
+                  <p className="text-[0.82rem] text-ink mt-1">{pick(s.prize.terms)}</p>
+                </details>
+              )}
             </span>
             <span
               className={`shrink-0 text-[0.75rem] font-bold px-2.5 py-1 rounded-full ${
@@ -716,6 +731,11 @@ function Gifts() {
           </li>
         ))}
       </ul>
+      {nextSpin && (
+        <p className="mt-3 flex items-center gap-1.5 text-[0.85rem] font-semibold text-inkdim">
+          <PiClockBold size={16} /> {nextSpin}
+        </p>
+      )}
       {old.length > 0 && (
         <button type="button" onClick={() => setShowOld((v) => !v)} className="mt-3 text-[0.88rem] font-bold text-primary hover:underline">
           {showOld ? t('account.giftsHideOld') : t('account.giftsShowOld', { count: old.length })}

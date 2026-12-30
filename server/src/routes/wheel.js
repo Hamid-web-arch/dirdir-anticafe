@@ -4,7 +4,7 @@ import { prisma } from '../db.js'
 import { requireAuth, requireAdmin, optionalAuth, customerCode } from '../auth.js'
 import { requirePermission } from '../permissions.js'
 import { HttpError } from '../middleware/error.js'
-import { getWheel, saveWheel, drawPrize, nextSpinAt, publicPrizes, publicSpin, spinOpen, DEFAULT_WHEEL } from '../wheel.js'
+import { getWheel, saveWheel, drawPrize, nextSpinAt, publicPrizes, publicSpin, spinOpen, spinPrize, DEFAULT_WHEEL } from '../wheel.js'
 
 // Hədiyyə çarxı: saytda hər qeydiyyatlı istifadəçi periodDays gündə bir dəfə fırlada bilər.
 // Qazanılan hədiyyədən validDays gün ərzində istifadə olunur; istifadə olunmamış hədiyyəsi olan yenisini qazana bilməz.
@@ -53,7 +53,7 @@ wheelRouter.post('/spin', requireAuth, async (req, res) => {
     }
     const index = drawPrize(wheel.prizes)
     const expiresAt = new Date(Date.now() + wheel.validDays * 24 * 60 * 60 * 1000)
-    const spin = await tx.wheelSpin.create({ data: { userId: req.user.id, prize: wheel.prizes[index].label, expiresAt } })
+    const spin = await tx.wheelSpin.create({ data: { userId: req.user.id, prize: spinPrize(wheel.prizes[index]), expiresAt } })
     return { index, spin }
   })
 

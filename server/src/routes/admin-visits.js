@@ -8,7 +8,7 @@ import { getPricing } from '../pricing.js'
 import { bakuDay, visitMinutes, visitPrice, publicVisit, paymentSplit } from '../visits.js'
 import { visitListQuerySchema, visitCreateSchema, visitUpdateSchema, visitEndSchema, personLeaveSchema } from '../validation.js'
 import { clubSnapshot } from '../club.js'
-import { prizeEffect, spinExpired } from '../wheel.js'
+import { prizeEffect, spinExpired, handedOver } from '../wheel.js'
 import { openVisitsReport } from '../open-visits.js'
 
 // Günün hesabatı: admin hər gələn sifarişi (seansı) başladır və bitirir.
@@ -95,7 +95,8 @@ async function loadMembers(list) {
 }
 
 // Hədiyyə çarxının hədiyyəsi nəfərə endirim kimi: üzvün özünün olmalı, istifadə olunmamış, vaxtı keçməmiş,
-// başqa sifarişdə seçilməmiş və endirim növündə (faiz / pulsuz vaxt). → hədiyyənin təsiri (VisitPerson.gift)
+// başqa sifarişdə seçilməmiş və sifarişə tətbiq olunan növdə (oyuncaq cəhdi / sadə hədiyyə deyil).
+// Şərtlər (müddət, nəfər sayı, zal / kino) qiymət hesablananda yoxlanır. → hədiyyənin təsiri (VisitPerson.gift)
 async function giftFor(spinId, userId, visitId = null) {
   const spin = await prisma.wheelSpin.findUnique({ where: { id: spinId }, include: { visitPerson: true } })
   const fail = (message) => {
@@ -106,7 +107,7 @@ async function giftFor(spinId, userId, visitId = null) {
   if (spin.usedAt && !spin.visitPerson) fail('Bu hədiyyə artıq istifadə olunub.')
   if (spinExpired(spin) && !spin.visitPerson) fail('Bu hədiyyənin istifadə müddəti bitib.')
   const effect = prizeEffect(spin.prize)
-  if (effect.kind === 'gift') fail('Bu hədiyyə endirim deyil — onu "Verildi" ilə ver.')
+  if (handedOver(effect)) fail('Bu hədiyyə sifarişə tətbiq olunmur — onu Hədiyyə çarxı bölməsində "Verildi" ilə ver.')
   return { ...effect, label: spin.prize }
 }
 
@@ -122,6 +123,9 @@ async function syncSpins(tx, spinIds, adminId) {
     })
   }
 }
+
+// Şərti ödənməyən hədiyyə (məs. qrup azdır, seans qısadır) sifarişdən ayrılır — müştəridə qalır, sonra istifadə edə bilər
+const keepsGift = (shares, i) => !shares?.[i] || shares[i].giftUsed !== false
 
 // Köhnə forma ({ userId, people, students }) → nəfərlər: üzv birinci, qalanları qonaq; tələbələr əvvəldən
 function legacyPersons({ userId, people = 1, students = 0 }) {
@@ -336,7 +340,13 @@ adminVisitsRouter.post('/visits/:id/end', async (req, res) => {
       for (const [k, { p, i }] of active.entries()) {
         await tx.visitPerson.update({
           where: { id: p.id },
-          data: { amount: shares[i].share, discount: shares[i].discount, paymentMethod: methods[k], cashAmount: cash[k] },
+          data: {
+            amount: shares[i].share,
+            discount: shares[i].discount,
+            paymentMethod: methods[k],
+            cashAmount: cash[k],
+            ...(p.spinId && !keepsGift(shares, i) ? { spinId: null, gift: Prisma.DbNull } : {}),
+          },
         })
       }
       // Hədiyyələr indi "istifadə olunub"
@@ -367,7 +377,14 @@ adminVisitsRouter.post('/visits/:id/persons/:personId/leave', async (req, res) =
     : { method: null, cash: null } // sonda ödəyəcək
   await prisma.visitPerson.update({
     where: { id: person.id },
-    data: { leftAt, amount: share.share, discount: share.discount, paymentMethod: pay.method, cashAmount: pay.cash },
+    data: {
+      leftAt,
+      amount: share.share,
+      discount: share.discount,
+      paymentMethod: pay.method,
+      cashAmount: pay.cash,
+      ...(person.spinId && !keepsGift(shares, index) ? { spinId: null, gift: Prisma.DbNull } : {}),
+    },
   })
   res.json({ visit: publicVisit(await loadVisit(visit.id)) })
 })
@@ -573,8 +590,8 @@ adminVisitsRouter.patch('/visits/:id', async (req, res) => {
       const fields = {
         position: i,
         student: p.student,
-        spinId: p.spinId ?? null,
-        gift: p.gift ?? Prisma.DbNull,
+        spinId: keepsGift(shares, i) ? (p.spinId ?? null) : null,
+        gift: keepsGift(shares, i) ? (p.gift ?? Prisma.DbNull) : Prisma.DbNull,
         paymentMethod: visit.endedAt || p.leftAt ? p.paymentMethod : null,
         cashAmount: visit.endedAt || p.leftAt ? (p.cashAmount ?? null) : null,
         ...(shares ? { amount: shares[i].share, discount: shares[i].discount } : {}),

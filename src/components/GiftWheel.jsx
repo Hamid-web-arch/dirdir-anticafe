@@ -4,6 +4,7 @@ import { PiGiftBold, PiXBold, PiSpinnerBold, PiUserPlusBold, PiConfettiBold, PiC
 import { api, apiEnabled } from '../lib/api.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { useI18n } from '../i18n/index.jsx'
+import { waitText } from '../lib/prizeEffect.js'
 
 // Hədiyyə çarxı: sol aşağıda fırlanan düymə → pəncərə açılır → qeydiyyatlı istifadəçi
 // admin paneldə təyin olunan müddətdə (standart — həftədə) bir dəfə fırladır.
@@ -148,15 +149,6 @@ function Wheel({ labels, mode, target, onStopped }) {
 }
 
 // Gözləmə müddəti: "3 gün 4 saat" / "5 saat 20 dəq"
-function waitText(until, t) {
-  const ms = Math.max(0, new Date(until).getTime() - Date.now())
-  const minutes = Math.ceil(ms / 60000)
-  const days = Math.floor(minutes / 1440)
-  const hours = Math.floor((minutes % 1440) / 60)
-  if (days) return t('wheel.waitDays', { days, hours })
-  if (hours) return t('wheel.waitHours', { hours, minutes: minutes % 60 })
-  return t('wheel.waitMinutes', { minutes })
-}
 
 // null — yüklənir; { failed: true } — server cavab vermədi; yoxsa { enabled, periodDays, prizes, me }
 function useWheelState(token) {
@@ -331,7 +323,8 @@ function WheelModal({ state, setState, reload, onClose }) {
   const waiting = me?.nextSpinAt && new Date(me.nextSpinAt) > new Date()
   // İstifadə olunmamış hədiyyəsi var — ondan istifadə edənə qədər yenisini qazana bilməz
   const hasGift = Boolean(me?.openGift) && mode !== 'done' && !waiting
-  const labels = state.prizes.map((p) => pick(p.label))
+  // Çarxın üstündə qısa ad (boşdursa — tam ad)
+  const labels = state.prizes.map((p) => pick(p.short) || pick(p.label))
   const period = state.periodDays === 7 ? t('wheel.weekly') : t('wheel.everyDays', { days: state.periodDays })
 
   const spin = async () => {
@@ -398,6 +391,7 @@ function WheelModal({ state, setState, reload, onClose }) {
             <div className="wheel-prize text-center bg-brand-orange-soft rounded-2xl p-4">
               <PiConfettiBold size={30} className="mx-auto text-primary mb-1" />
               <p className="font-display font-bold text-[1.25rem] leading-tight">{t('wheel.won', { prize: pick(won) })}</p>
+              {pick(won.terms) && <p className="text-[0.85rem] text-ink mt-2 text-left">{pick(won.terms)}</p>}
               <p className="text-[0.88rem] text-inkdim mt-1.5">
                 {t('wheel.claim', { code: user.customerCode })} {state.validDays ? t('wheel.validFor', { days: state.validDays }) : ''}
               </p>

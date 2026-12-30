@@ -68,13 +68,6 @@ export function visitPrice(
     const discount = round2(Math.min(total, other.discount + clubOff))
     return { discount, discountSource: other.discountSource ?? 'club', clubDiscount: round2(discount - other.discount) }
   }
-  // Hədiyyə çarxının hədiyyəsi zalda: faiz — payın faizi, pulsuz dəqiqələr — ilk saatın qiyməti ilə (paydan çox olmur)
-  const giftOff = (gift, base) => {
-    if (!gift || gift.only === 'room') return 0
-    if (gift.kind === 'percent') return round2((base * Math.min(Number(gift.value) || 0, 100)) / 100)
-    if (gift.kind === 'minutes') return round2(Math.min(base, (hall.firstHour * (Number(gift.value) || 0)) / 60))
-    return 0
-  }
   // Status endirimi yalnız seans club.minHours saat (hesablanan vaxt) və çox olanda
   const clubPercent = club && hours >= (club.minHours ?? 0) ? ((kind === 'room' ? club.roomPercent : club.hallPercent) ?? 0) : 0
 
@@ -140,13 +133,21 @@ export function visitPrice(
   // - zal: payı nəfər başı qiymətdir; ondan nəfərin ən böyük endirimi çıxılır — öz statusu (2 saat şərti ilə),
   //   tələbədirsə tələbə endirimi, promokod, xüsusi endirim (manatla olanda sifarişin endirimi nəfərlərə bərabər bölünür);
   // - cinema otağı: qrupdakı ən yüksək statusun endirimi bütün otağa, yekun məbləğ nəfərlərə bərabər bölünür.
-  // Hədiyyə çarxının hədiyyəsi (p.gift) də endirimlərdən biridir ('gift'), digərləri ilə yarışır (ən böyüyü):
-  // zalda — nəfərin öz payına (faiz və ya pulsuz dəqiqələr ilk saatın qiyməti ilə); cinema otağında — faiz bütün otağa.
+  // Hədiyyə çarxının hədiyyəsi (p.gift — növü və şərtləri, server/src/wheel.js) də endirimlərdən biridir ('gift'),
+  // digərləri ilə yarışır (ən böyüyü, üst-üstə gəlmir):
+  // - zal: percent — payın faizi; minutes — value dəqiqə pulsuz (ödənişli vaxt ən az minMinutes qalır);
+  //   groupFree — sifarişdə ən az minPeople nəfər və seans ən az minMinutes olanda sahibinin payı tam silinir;
+  //   perPerson — seans ən az minMinutes olanda hər ödənişli nəfərə value ₼ (seansda bir dəfə; tələbə endirimi ilə
+  //   birlikdə, digərləri ilə yarışır);
+  // - cinema otağı: percent — bütün otağa; roomHour — seans ən az minMinutes olanda value dəqiqənin (sonrakı saatın) pulu.
+  // Şərt ödənmirsə hədiyyə 0 verir; giftUsed — nəfərin hədiyyəsi bu hesabda istifadə olundumu (olmayıbsa — hədiyyə qalır).
   function personsPrice() {
     const n = persons.length
     const promoPct = promoPercent ?? 0
     const clubPct = (c, field) => (c && hours >= (c.minHours ?? 0) ? (c[field] ?? 0) : 0)
     const sum = (list, key) => round2(list.reduce((s, x) => s + x[key], 0))
+    // Seans hədiyyənin tələb etdiyi müddətə çatırmı (hesablanan vaxtla, məs. 1s45d → 2 saat)
+    const longEnough = (gift) => hours * 60 >= (Number(gift?.minMinutes) || 0)
     let shares
     let perPerson = null
     let capped = false
@@ -154,23 +155,32 @@ export function visitPrice(
 
     if (kind === 'room') {
       const { smallGroup, group } = room
-      const raw =
+      const roomAt = (h) =>
         n <= smallGroup.maxPeople
-          ? smallGroup.firstHour + (hours - 1) * smallGroup.nextHour
-          : group.perHour * hours + Math.max(0, n - group.includedPeople) * group.extraPerPerson * hours
+          ? smallGroup.firstHour + (h - 1) * smallGroup.nextHour
+          : group.perHour * h + Math.max(0, n - group.includedPeople) * group.extraPerPerson * h
+      const raw = roomAt(hours)
       const top = persons
         .map((p) => p.club)
         .filter(Boolean)
         .reduce((a, c) => (clubPct(c, 'roomPercent') > clubPct(a, 'roomPercent') ? c : a), null)
-      const giftPct = persons.reduce(
-        (a, p) => (p.gift?.kind === 'percent' && p.gift.only !== 'hall' ? Math.max(a, Number(p.gift.value) || 0) : a),
-        0,
-      )
+      // Otağa ən çox endirim verən hədiyyə (bir sifarişdə yalnız biri tətbiq olunur)
+      const roomGiftOff = (gift) => {
+        if (!gift || gift.only === 'hall') return 0
+        if (gift.kind === 'percent') return round2((raw * Math.min(Number(gift.value) || 0, 100)) / 100)
+        if (gift.kind === 'roomHour' && longEnough(gift)) {
+          const free = (Number(gift.value) || 0) / 60
+          return hours - free >= 1 ? round2(raw - roomAt(hours - free)) : 0
+        }
+        return 0
+      }
+      const gifts = persons.map((p) => roomGiftOff(p.gift))
+      const giftIndex = gifts.reduce((a, g, i) => (g > (gifts[a] ?? 0) ? i : a), -1)
       const result = withClub(
         [
           ['promo', round2((raw * promoPct) / 100)],
           ['custom', customOff(raw)],
-          ['gift', round2((raw * Math.min(giftPct, 100)) / 100)],
+          ['gift', giftIndex >= 0 ? gifts[giftIndex] : 0],
         ],
         round2((raw * clubPct(top, 'roomPercent')) / 100),
         raw,
@@ -188,6 +198,7 @@ export function visitPrice(
           discount: last ? round2(result.discount - off * (n - 1)) : off,
           discountSource: result.discountSource,
           clubDiscount: last ? round2(result.clubDiscount - clubOff * (n - 1)) : clubOff,
+          giftUsed: i === giftIndex && result.discountSource === 'gift',
         }
       })
     } else {
@@ -202,25 +213,54 @@ export function visitPrice(
         .map((p) => p.club)
         .filter((c) => c?.group)
         .reduce((a, c) => (clubPct(c, 'hallPercent') > clubPct(a, 'hallPercent') ? c : a), null)
+      // Zalda nəfər başı qiymət m dəqiqəyə (stop çeklə)
+      const hallAt = (m) => round2(Math.min(hall.firstHour + (Math.max(0, Math.ceil((m - 60 - grace) / 30)) * hall.nextHour) / 2, hall.cap))
+      const giftOff = (gift) => {
+        if (!gift || gift.only === 'room') return 0
+        if (gift.kind === 'percent') return round2((perPerson * Math.min(Number(gift.value) || 0, 100)) / 100)
+        if (gift.kind === 'minutes') {
+          const paid = Math.min(minutes, Math.max(Number(gift.minMinutes) || 60, minutes - (Number(gift.value) || 0)))
+          return Math.max(0, round2(perPerson - hallAt(paid)))
+        }
+        if (gift.kind === 'groupFree') return n >= (Number(gift.minPeople) || 1) && longEnough(gift) ? perPerson : 0
+        return 0
+      }
+      // Adambaşı bonus: sifarişdə birinci belə hədiyyə (seansda bir dəfə), seans kifayət qədər uzundursa
+      const bonusIndex = persons.findIndex((p) => p.gift?.kind === 'perPerson' && longEnough(p.gift))
+      const bonus = bonusIndex >= 0 ? Number(persons[bonusIndex].gift.value) || 0 : 0
       shares = persons.map((p) => {
         // Tez gedib: payı getdiyi an hesablanıb və ödənilib
         if (p.leftAt && p.amount != null) {
-          return { share: Number(p.amount), discount: Number(p.discount ?? 0), discountSource: null, clubDiscount: 0 }
+          return { share: Number(p.amount), discount: Number(p.discount ?? 0), discountSource: null, clubDiscount: 0, giftUsed: Boolean(p.spinId) }
         }
         const personClub = p.club ?? groupClub
+        const studentOff = p.student ? round2((perPerson * percent) / 100) : 0
         const result = withClub(
           [
-            ['student', p.student ? round2((perPerson * percent) / 100) : 0],
+            ['student', studentOff],
             ['promo', round2((perPerson * promoPct) / 100)],
             ['custom', customEach],
-            ['gift', giftOff(p.gift, perPerson)],
+            ['gift', giftOff(p.gift)],
+            // Adambaşı bonus tələbə endirimi ilə birlikdə
+            ['bonus', bonus > 0 ? round2(Math.min(perPerson, studentOff + bonus)) : 0],
           ],
           round2((perPerson * clubPct(personClub, 'hallPercent')) / 100),
           perPerson,
           personClub,
         )
-        return { share: round2(perPerson - result.discount), ...result }
+        const own = result.discountSource === 'gift'
+        const bonusTaken = result.discountSource === 'bonus'
+        return {
+          share: round2(perPerson - result.discount),
+          ...result,
+          discountSource: bonusTaken ? 'gift' : result.discountSource,
+          giftUsed: own,
+          bonusTaken,
+        }
       })
+      // Adambaşı bonus kimsə üçün tətbiq olunubsa — sahibinin hədiyyəsi istifadə olunub
+      const bonusUsed = shares.some((x) => x.bonusTaken)
+      shares = shares.map(({ bonusTaken, ...x }, i) => (i === bonusIndex && bonusUsed ? { ...x, giftUsed: true } : x))
     }
 
     const sources = [...new Set(shares.map((s) => s.discountSource).filter(Boolean))]

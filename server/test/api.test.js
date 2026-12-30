@@ -1563,7 +1563,11 @@ describe('hədiyyə çarxı', () => {
     const { body: user } = await register()
     const spin = await api.post('/api/wheel/spin').set(bearer(user.token))
     assert.equal(spin.status, 201)
-    assert.deepEqual(spin.body.spin.prize, spin.body.prizes[spin.body.index].label)
+    // Fırlatmada hədiyyənin adı, şərtləri və növü saxlanır
+    const prize = spin.body.prizes[spin.body.index]
+    assert.equal(spin.body.spin.prize.az, prize.label.az)
+    assert.deepEqual(spin.body.spin.prize.terms, prize.terms)
+    assert.equal(spin.body.spin.effect.kind, prize.kind)
     assert.ok(new Date(spin.body.nextSpinAt) > new Date(Date.now() + 6 * 24 * 3600 * 1000))
 
     const again = await api.post('/api/wheel/spin').set(bearer(user.token))
@@ -1607,7 +1611,14 @@ describe('hədiyyə çarxı', () => {
     const saved = await api
       .put('/api/admin/wheel')
       .set(bearer(adminToken))
-      .send({ enabled: true, periodDays: 1, prizes: [{ label: { az: 'Çay' }, chance: 1 }, { label: { az: 'Kofe', en: 'Coffee' }, chance: 1 }] })
+      .send({
+        enabled: true,
+        periodDays: 1,
+        prizes: [
+          { type: 'gift', label: { az: 'Çay' }, chance: 1 },
+          { type: 'gift', label: { az: 'Kofe', en: 'Coffee' }, chance: 1 },
+        ],
+      })
     assert.equal(saved.status, 200)
     assert.equal(saved.body.wheel.periodDays, 1)
     assert.equal((await api.get('/api/wheel')).body.prizes.length, 2)
@@ -1636,6 +1647,29 @@ describe('hədiyyə çarxı', () => {
     assert.equal(off.body.error.code, 'WHEEL_OFF')
     // Adi istifadəçi ayarlara baxa bilməz
     assert.equal((await api.get('/api/admin/wheel').set(bearer(user.token))).status, 403)
+  })
+
+  it('kafenin hədiyyələri standartdır: növləri, şansların cəmi 100, şərtlər üç dildə; növə görə yoxlanır', async () => {
+    const adminToken = await createAdmin()
+    const { wheel } = (await api.get('/api/admin/wheel').set(bearer(adminToken))).body
+    assert.equal(wheel.prizes.length, 8)
+    assert.equal(wheel.prizes.reduce((s, p) => s + p.chance, 0), 100)
+    assert.deepEqual([...new Set(wheel.prizes.map((p) => p.type))].sort(), ['groupFree', 'minutes', 'perPerson', 'roomHour', 'toy'])
+    for (const p of wheel.prizes) {
+      for (const lang of ['az', 'en', 'ru']) assert.ok(p.label[lang] && p.short[lang] && p.terms[lang], `${p.label.az} ${lang}`)
+    }
+    const pub = (await api.get('/api/wheel')).body.prizes
+    assert.equal(pub[0].chance, undefined)
+    assert.ok(pub.every((p) => p.kind && p.short.az))
+
+    // Növə uyğun olmayan rəqəm
+    const bad = await api
+      .put('/api/admin/wheel')
+      .set(bearer(adminToken))
+      .send({ ...wheel, prizes: [{ ...wheel.prizes[0], value: 0 }, { ...wheel.prizes[4], minPeople: 1 }] })
+    assert.equal(bad.status, 400)
+    assert.ok(bad.body.error.fields['prizes.0.value'])
+    assert.ok(bad.body.error.fields['prizes.1.minPeople'])
   })
 })
 
@@ -2223,10 +2257,10 @@ describe('hədiyyə çarxının hədiyyəsi sifarişdə', () => {
     const finish = async (res) =>
       (await api.post(`/api/admin/visits/${res.body.visit.id}/end`).set(bearer(adminToken)).send({ paymentMethod: 'cash' })).body.visit
 
-    // Pulsuz 1 saat: 2 saat (7₼) − ilk saatın qiyməti (4₼) = 3₼
+    // Köhnə adlı hədiyyə "Pulsuz 1 saat": 2 saatdan 1 saat pulsuz, ödənişli vaxt ən az 1 saat → 4₼
     const free = await giftOf(aysel.user.id, 'Pulsuz 1 saat')
     const v1 = await finish(await start({ persons: [{ userId: aysel.user.id, spinId: free.id }] }))
-    assert.equal(v1.amount, 3)
+    assert.equal(v1.amount, 4)
 
     // Kino 25% endirim zalda təsir etmir
     const cinema = await giftOf(aysel.user.id, 'Kino 25% endirim')
@@ -2240,6 +2274,103 @@ describe('hədiyyə çarxının hədiyyəsi sifarişdə', () => {
       data: { userId: aysel.user.id, prize: { az: '10% endirim' }, expiresAt: new Date(Date.now() - 1000) },
     })
     assert.equal((await start({ persons: [{ userId: aysel.user.id, spinId: old.id }] })).status, 400)
+  })
+
+  // Kafenin hədiyyələri (DEFAULT_WHEEL) — növü və şərtləri fırlatmada saxlanır
+  const typed = async (userId, type, value) => {
+    const { DEFAULT_WHEEL, spinPrize } = await import('../src/wheel.js')
+    const prize = DEFAULT_WHEEL.prizes.find((p) => p.type === type && (value == null || p.value === value))
+    return ctx.prisma.wheelSpin.create({ data: { userId, prize: spinPrize(prize), expiresAt: new Date(Date.now() + 7 * 24 * 3600 * 1000) } })
+  }
+  const setupTyped = async () => {
+    const adminToken = await createAdmin()
+    const aysel = (await register()).body
+    const start = (body, minutes = 120) => api.post('/api/admin/visits').set(bearer(adminToken)).send({ startedAt: minutesAgo(minutes), ...body })
+    const finish = async (res) => {
+      assert.equal(res.status, 201, JSON.stringify(res.body))
+      const end = await api.post(`/api/admin/visits/${res.body.visit.id}/end`).set(bearer(adminToken)).send({ paymentMethod: 'cash' })
+      assert.equal(end.status, 200, JSON.stringify(end.body))
+      return end.body.visit
+    }
+    const usedAt = async (spin) => (await ctx.prisma.wheelSpin.findUnique({ where: { id: spin.id } })).usedAt
+    return { adminToken, aysel, start, finish, usedAt }
+  }
+
+  it('Qrup bonusu — Sən pulsuz: 4 nəfər 2 saatda sahibinin payı silinir; şərt ödənməsə hədiyyə qalır', async () => {
+    const { aysel, start, finish, usedAt } = await setupTyped()
+    // Sahibin nümunəsi: 4 nəfər × 2 saat = 28₼ → hədiyyə sahibi 0, qalan 3 nəfər 21₼
+    const free = await typed(aysel.user.id, 'groupFree')
+    const v = await finish(await start({ persons: [{ userId: aysel.user.id, spinId: free.id }, {}, {}, {}] }))
+    assert.deepEqual(v.persons.map((p) => p.amount), [0, 7, 7, 7])
+    assert.equal(v.amount, 21)
+    assert.ok(await usedAt(free))
+
+    // 3 nəfər — şərt ödənmir: hamı ödəyir (Aysel-in Club statusunun 5%-i ilə), hədiyyə müştəridə qalır
+    const again = await typed(aysel.user.id, 'groupFree')
+    const short = await finish(await start({ persons: [{ userId: aysel.user.id, spinId: again.id }, {}, {}] }))
+    assert.deepEqual(short.persons.map((p) => p.amount), [6.65, 7, 7])
+    assert.equal(short.persons[0].gift, null)
+    assert.equal(await usedAt(again), null)
+    // 4 nəfər, amma 1.5 saat — yenə qalır
+    const brief = await finish(await start({ persons: [{ userId: aysel.user.id, spinId: again.id }, {}, {}, {}] }, 90))
+    assert.equal(brief.amount, 22)
+    assert.equal(await usedAt(again), null)
+  })
+
+  it('Adambaşı 1 AZN: 2 saatda hər ödənişli nəfərə, tələbə endirimi ilə birlikdə; qısa seansda qalır', async () => {
+    const { aysel, start, finish, usedAt } = await setupTyped()
+    const bonus = await typed(aysel.user.id, 'perPerson')
+    // 4 nəfər × 7₼, hər birinə −1₼; tələbə: 7 − 10% (0.70) − 1 = 5.30
+    const v = await finish(await start({ persons: [{ userId: aysel.user.id, spinId: bonus.id }, { student: true }, {}, {}] }))
+    assert.deepEqual(v.persons.map((p) => p.amount), [6, 5.3, 6, 6])
+    assert.ok(await usedAt(bonus))
+
+    const later = await typed(aysel.user.id, 'perPerson')
+    const brief = await finish(await start({ persons: [{ userId: aysel.user.id, spinId: later.id }, {}] }, 90))
+    assert.deepEqual(brief.persons.map((p) => p.amount), [5.5, 5.5])
+    assert.equal(await usedAt(later), null)
+  })
+
+  it('Zalda 30 dəqiqə və 1 saat bonus: ödənişli vaxt ən az 1 / 2 saat qalır', async () => {
+    const { aysel, start, finish, usedAt } = await setupTyped()
+    // 1s30d, 30 dəq bonus → 1 saat ödənir (4₼)
+    const half = await typed(aysel.user.id, 'minutes', 30)
+    assert.equal((await finish(await start({ persons: [{ userId: aysel.user.id, spinId: half.id }] }, 90))).amount, 4)
+    assert.ok(await usedAt(half))
+    // 1s10d — onsuz da 1 saat: bonus lazım olmadı, hədiyyə qalır
+    const unused = await typed(aysel.user.id, 'minutes', 30)
+    assert.equal((await finish(await start({ persons: [{ userId: aysel.user.id, spinId: unused.id }] }, 70))).amount, 4)
+    assert.equal(await usedAt(unused), null)
+    // 3 saat, 1 saat bonus → 2 saat ödənir (7₼)
+    const hour = await typed(aysel.user.id, 'minutes', 60)
+    assert.equal((await finish(await start({ persons: [{ userId: aysel.user.id, spinId: hour.id }] }, 180))).amount, 7)
+    assert.ok(await usedAt(hour))
+  })
+
+  it('DırDır Jackpot: kinoda 2 saatlıq rezervasiyada sonrakı saatın pulu silinir; zalda və qısa seansda qalır', async () => {
+    const { aysel, start, finish, usedAt } = await setupTyped()
+    // 2 nəfər, 2 saat: 15 + 10 = 25₼ → 15₼
+    const jackpot = await typed(aysel.user.id, 'roomHour')
+    const v = await finish(await start({ kind: 'room', persons: [{ userId: aysel.user.id, spinId: jackpot.id }, {}] }))
+    assert.equal(v.amount, 15)
+    assert.ok(await usedAt(jackpot))
+
+    const next = await typed(aysel.user.id, 'roomHour')
+    assert.equal((await finish(await start({ kind: 'room', persons: [{ userId: aysel.user.id, spinId: next.id }, {}] }, 60))).amount, 15)
+    assert.equal(await usedAt(next), null)
+    assert.equal((await finish(await start({ persons: [{ userId: aysel.user.id, spinId: next.id }] }))).amount, 6.65) // zalda: yalnız Club 5%
+    assert.equal(await usedAt(next), null)
+  })
+
+  it('oyuncaq aparatının cəhdləri sifarişə tətbiq olunmur — admin "Verildi" basır', async () => {
+    const { adminToken, aysel, start, usedAt } = await setupTyped()
+    const toy = await typed(aysel.user.id, 'toy', 2)
+    const res = await start({ persons: [{ userId: aysel.user.id, spinId: toy.id }] })
+    assert.equal(res.status, 400)
+    const given = await api.patch(`/api/admin/wheel/spins/${toy.id}`).set(bearer(adminToken)).send({ used: true })
+    assert.equal(given.body.spin.effect.kind, 'toy')
+    assert.equal(given.body.spin.effect.value, 2)
+    assert.ok(await usedAt(toy))
   })
 })
 

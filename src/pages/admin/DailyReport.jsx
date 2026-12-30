@@ -54,6 +54,7 @@ import { tierStyle } from '../../lib/club.js'
 import { useAdminApi, card, Button, ConfirmButton, Label, TextInput, ErrorBox, Spinner } from './ui.jsx'
 import { useConfirm } from '../../components/ConfirmDialog.jsx'
 import { VISITS_CHANGED } from './OpenVisitsAlert.jsx'
+import { effectText, handedOver, prizeIcon } from '../../lib/prizeEffect.js'
 
 // Məbləğ: 4 → "4₼", 5.5 → "5.50₼"
 const money = (n) => `${Number.isInteger(n) ? n : n.toFixed(2)}₼`
@@ -80,7 +81,7 @@ const DISCOUNT_SOURCE = {
 const orderSplitPaid = (v) => v.paymentMethod === 'split' && v.cashAmount != null && (v.persons?.length ?? 0) > 0
 
 // Hədiyyə bu yerdə (zal / kino) işləyirmi
-const giftFits = (effect, kind) => effect && effect.kind !== 'gift' && (!effect.only || effect.only === kind)
+const giftFits = (effect, kind) => effect && !handedOver(effect) && (!effect.only || effect.only === kind)
 
 // Müştərinin DırDır Club statusu: "☕ Qonaq · −10%" (axtarışda və seçiləndə)
 function ClubTag({ club, kind = 'hall' }) {
@@ -1184,8 +1185,8 @@ function NewVisit({ onCreated, roomBusy, day = null }) {
 }
 
 // Seçilmiş üzvün hədiyyə çarxından qazanıb hələ istifadə etmədiyi hədiyyələr.
-// Endirim hədiyyəsi (faiz / pulsuz vaxt) — "İstifadə et": bu sifarişdə onun payına tətbiq olunur, sifariş bitəndə
-// "istifadə olunub" olur. Sadə hədiyyə (çay, desert…) — "Verildi" basılır, siyahıdan çıxır.
+// Endirim hədiyyəsi — "İstifadə et": bu sifarişdə tətbiq olunur, sifariş bitəndə şərtləri ödənibsə "istifadə olunub" olur
+// (ödənməyibsə müştəridə qalır). Oyuncaq aparatı və sadə hədiyyə — "Verildi" basılır, siyahıdan çıxır.
 function UserGifts({ userId, kind, selectedId, onUse }) {
   const request = useAdminApi()
   const [spins, setSpins] = useState([])
@@ -1225,10 +1226,15 @@ function UserGifts({ userId, kind, selectedId, onUse }) {
           return (
             <li key={s.id} className="flex flex-wrap items-center gap-2">
               <span className="flex-1 min-w-[120px]">
-                <span className="block font-bold text-[0.9rem]">{s.prize.az}</span>
-                {s.expiresAt && <span className="block text-[0.72rem] text-inkdim">{formatAzDate(s.expiresAt, { day: 'numeric', month: 'long' })} tarixinədək</span>}
+                <span className="block font-bold text-[0.9rem]">
+                  {prizeIcon(s.effect?.kind)} {s.prize.az}
+                </span>
+                <span className="block text-[0.72rem] text-inkdim">
+                  {s.effect && effectText(s.effect)}
+                  {s.expiresAt && ` · ${formatAzDate(s.expiresAt, { day: 'numeric', month: 'long' })} tarixinədək`}
+                </span>
               </span>
-              {s.effect?.kind === 'gift' ? (
+              {handedOver(s.effect) ? (
                 <Button variant="dark" size="sm" loading={busyId === s.id} onClick={() => give(s)}>
                   Verildi
                 </Button>
@@ -1243,7 +1249,11 @@ function UserGifts({ userId, kind, selectedId, onUse }) {
           )
         })}
       </ul>
-      {selectedId && <p className="text-[0.72rem] text-inkdim mt-1.5">Endirim onun payına tətbiq olunur, sifariş bitəndə hədiyyə istifadə olunmuş sayılır.</p>}
+      {selectedId && (
+        <p className="text-[0.72rem] text-inkdim mt-1.5">
+          Sifariş bitəndə şərtlər yoxlanır: ödənibsə endirim tətbiq olunur və hədiyyə istifadə olunmuş sayılır, ödənməyibsə müştəridə qalır.
+        </p>
+      )}
     </div>
   )
 }
@@ -1821,7 +1831,12 @@ function PersonRows({ visit, shares, tone, canLeave, busy, onLeave, onReturn }) 
             )}
             {p.gift && (
               <span className="text-[0.72rem] font-bold text-brand-purple-deep whitespace-nowrap" title="Hədiyyə çarxından">
-                🎁 {p.gift.label?.az ?? 'hədiyyə'}
+                {prizeIcon(p.gift.kind)} {p.gift.label?.az ?? 'hədiyyə'}
+              </span>
+            )}
+            {p.gift && !visit.endedAt && shares?.[i] && shares[i].giftUsed === false && (
+              <span className="text-[0.72rem] font-bold text-brand-pink-deep whitespace-nowrap" title={effectText(p.gift)}>
+                şərt hələ ödənmir
               </span>
             )}
           </div>
