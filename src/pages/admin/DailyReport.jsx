@@ -295,7 +295,7 @@ export default function AdminDailyReport() {
         !error && <Spinner />
       ) : (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <Stat icon={PiUsersBold} label="Müştəri" value={peopleCount} />
             <Stat
               icon={PiClockBold}
@@ -305,6 +305,7 @@ export default function AdminDailyReport() {
             />
             <Stat icon={PiMoneyBold} label="Nağd" value={money(paidBy('cash'))} />
             <Stat icon={PiCreditCardBold} label="Kart" value={money(paidBy('card'))} />
+            <Stat icon={PiHandCoinsBold} label="Beh" value={money(paidBy('deposit'))} />
             <Stat
               icon={PiCoinsBold}
               label={active.length ? 'Cəmi (canlı)' : 'Cəmi'}
@@ -406,6 +407,7 @@ function VisitsTable({ visits, now, pricing, isToday, onChange, onDelete, notify
               <th className={`${th} text-left`}>Çıxış</th>
               <th className={`${th} text-right`}>Nağd</th>
               <th className={`${th} text-right`}>Kart</th>
+              <th className={`${th} text-right`}>Beh</th>
               <th className={th}>
                 <span className="sr-only">Əməliyyatlar</span>
               </th>
@@ -414,7 +416,7 @@ function VisitsTable({ visits, now, pricing, isToday, onChange, onDelete, notify
           <tbody>
             {visits.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-10 text-center text-inkdim">
+                <td colSpan={9} className="py-10 text-center text-inkdim">
                   {isToday ? 'Hələ müştəri yoxdur. Soldan yeni müştəri başlat.' : 'Bu gün üçün qeyd yoxdur.'}
                 </td>
               </tr>
@@ -435,6 +437,7 @@ function VisitsTable({ visits, now, pricing, isToday, onChange, onDelete, notify
                 </td>
                 <td className={`${td} text-right`}>{money(paid('cash'))}</td>
                 <td className={`${td} text-right`}>{money(paid('card'))}</td>
+                <td className={`${td} text-right`}>{money(paid('deposit'))}</td>
                 <td className={td} />
               </tr>
             </tfoot>
@@ -496,7 +499,7 @@ function VisitTableRow({ tone = '', visit, now, pricing, onChange, onDelete, not
   const td = `px-3 py-2.5 align-top ${grouped ? 'pb-1.5' : 'border-b border-ink/10'}`
   const full = (children, extra = '') => (
     <tr>
-      <td colSpan={8} className={`px-3 py-3 border-b border-ink/10 ${extra}`}>
+      <td colSpan={9} className={`px-3 py-3 border-b border-ink/10 ${extra}`}>
         {children}
       </td>
     </tr>
@@ -574,8 +577,23 @@ function VisitTableRow({ tone = '', visit, now, pricing, onChange, onDelete, not
           )}
         </td>
         {isActive ? (
-          <td colSpan={2} className={`${td} text-right`}>
-            <div className="font-display font-bold text-primary text-[1.05rem] leading-tight">{money(amount)}</div>
+          <td colSpan={3} className={`${td} text-right`}>
+            {/* Beh (və ya tez gedənlərin ödədiyi) varsa — iri rəqəm ödəniləcək qalıqdır, cəmi altda */}
+            {deposit > 0 || leftPaid > 0 ? (
+              <>
+                <div className="font-display font-bold text-primary text-[1.05rem] leading-tight">
+                  <span className="text-[0.72rem] font-sans font-bold text-inkdim mr-1">{due >= 0 ? 'qalıq' : 'qaytarılmalı'}</span>
+                  {money(Math.abs(due))}
+                </div>
+                <div className="text-[0.7rem] text-inkdim">
+                  cəmi {money(amount)}
+                  {deposit > 0 && ` · beh ${money(deposit)}`}
+                  {leftPaid > 0 && ` · ödənib ${money(round2(leftPaid))}`}
+                </div>
+              </>
+            ) : (
+              <div className="font-display font-bold text-primary text-[1.05rem] leading-tight">{money(amount)}</div>
+            )}
             <div className="text-[0.7rem] text-inkdim">
               canlı · {!isRoom && visit.people > 1 ? `${visit.people} × ${money(price.perPerson)} · ` : ''}
               {price.capped ? 'stop çek' : `${price.billedHours} saat`}
@@ -585,6 +603,14 @@ function VisitTableRow({ tone = '', visit, now, pricing, onChange, onDelete, not
           <>
             <td className={`${td} text-right font-semibold`}>{paidIn('cash')}</td>
             <td className={`${td} text-right font-semibold`}>{paidIn('card')}</td>
+            <td className={`${td} text-right font-semibold`}>
+              {split.deposit !== 0 && (
+                <>
+                  {money(split.deposit)}
+                  <span className="block text-[0.7rem] font-normal text-inkdim">{PAYMENT[visit.depositMethod]?.label.toLowerCase() ?? '?'}</span>
+                </>
+              )}
+            </td>
           </>
         )}
         <td className={`${td} text-right whitespace-nowrap`}>
@@ -1756,6 +1782,7 @@ function personsSummary(persons) {
 
 // Sifarişin nəfərləri — cədvəldə sifarişin altında hər nəfər öz sətrində: ad, kod, status solda,
 // payı isə Nağd və ya Kart sütununda (davam edəndə — canlı pay). Sifarişlə eyni fon rəngində.
+// Beh birinci nəfərin payından çıxılır: o, Beh sütunundadır, nəfərin Nağd/Kart-ında isə yalnız qalığı.
 function PersonRows({ visit, shares, tone, canLeave, busy, onLeave, onReturn }) {
   const persons = visit.persons ?? []
   return persons.map((p, i) => {
@@ -1764,12 +1791,13 @@ function PersonRows({ visit, shares, tone, canLeave, busy, onLeave, onReturn }) 
     const share = shares && !p.leftAt ? shares[i]?.share : p.amount
     const label = personLabel(persons, i)
     const percent = p.club ? (visit.kind === 'room' ? p.club.roomPercent : p.club.hallPercent) : 0
+    const paid = share == null ? null : round2(share - (i === 0 ? Number(visit.deposit ?? 0) : 0)) // ödədiyi (beh çıxılıb)
     const amountIn = (method) =>
       p.paymentMethod === 'split' && share != null ? (
-        money(method === 'cash' ? Number(p.cashAmount ?? 0) : round2(share - Number(p.cashAmount ?? 0)))
+        money(method === 'cash' ? Number(p.cashAmount ?? 0) : round2(paid - Number(p.cashAmount ?? 0)))
       ) : share != null && (p.paymentMethod === method || (method === 'cash' && !p.paymentMethod)) ? (
         <>
-          {money(share)}
+          {money(paid)}
           {!p.paymentMethod && <span title="Ödəniş üsulu qeyd olunmayıb"> ?</span>}
         </>
       ) : null
@@ -1799,13 +1827,24 @@ function PersonRows({ visit, shares, tone, canLeave, busy, onLeave, onReturn }) 
           </div>
         </td>
         {(shares || orderSplitPaid(visit)) && !(p.leftAt && p.paymentMethod) ? (
-          <td colSpan={2} className={`${td} text-right ${shares ? 'font-semibold' : 'text-inkdim'}`}>
-            {share != null && money(share)}
+          <td colSpan={3} className={`${td} text-right ${shares ? 'font-semibold' : 'text-inkdim'}`}>
+            {/* Davam edəndə beh birinci nəfərin payından çıxılır (bitirəndə də belə ödəyir) */}
+            {share != null && shares && i === 0 && Number(visit.deposit ?? 0) > 0 ? (
+              <>
+                {money(round2(share - Number(visit.deposit)))}
+                <div className="text-[0.68rem] font-normal text-inkdim">
+                  pay {money(share)} · beh {money(Number(visit.deposit))}
+                </div>
+              </>
+            ) : (
+              share != null && money(share)
+            )}
           </td>
         ) : (
           <>
             <td className={`${td} text-right`}>{amountIn('cash')}</td>
             <td className={`${td} text-right`}>{amountIn('card')}</td>
+            <td className={`${td} text-right text-inkdim`}>{i === 0 && Number(visit.deposit ?? 0) > 0 && money(Number(visit.deposit))}</td>
           </>
         )}
         <td className={`${td} text-right whitespace-nowrap`}>
@@ -2190,6 +2229,7 @@ function History({ day, today, version, onSelect }) {
                     </span>
                     <span className={`block text-[0.72rem] tabular-nums ${d.day === day ? 'text-white/80' : 'text-inkdim'}`}>
                       Nağd {money(d.cash)} · Kart {money(d.card)}
+                      {d.deposit > 0 && ` · Beh ${money(d.deposit)}`}
                     </span>
                   </span>
                   <span className={`text-[0.8rem] ${d.day === day ? 'text-white/80' : 'text-inkdim'}`}>{d.count} nəfər</span>

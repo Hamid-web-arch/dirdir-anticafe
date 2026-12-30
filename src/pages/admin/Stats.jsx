@@ -39,6 +39,7 @@ const axisLabel = (view, key) => (view === 'daily' ? String(Number(key.slice(8))
 const REVENUE = [
   { key: 'cash', label: 'Nağd', color: 'var(--chart-cash)' },
   { key: 'card', label: 'Kart', color: 'var(--chart-card)' },
+  { key: 'deposit', label: 'Beh', color: 'var(--chart-deposit)', hideEmpty: true },
   { key: 'other', label: 'Üsul qeyd olunmayıb', color: 'var(--chart-other)', hideEmpty: true },
 ]
 const PEOPLE = [{ key: 'people', label: 'Müştəri', color: 'var(--chart-people)' }]
@@ -145,10 +146,11 @@ export default function AdminStats() {
         !error && <Spinner />
       ) : (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-3">
             <Kpi label="Gəlir" value={money(data.totals.total)} strong />
             <Kpi label="Nağd" value={money(data.totals.cash)} swatch="var(--chart-cash)" />
             <Kpi label="Kart" value={money(data.totals.card)} swatch="var(--chart-card)" />
+            <Kpi label="Beh" value={money(data.totals.deposit ?? 0)} swatch="var(--chart-deposit)" />
             <Kpi label="Müştəri" value={data.totals.people} hint={`${data.totals.sessions} seans`} swatch="var(--chart-people)" />
             <Kpi label={`Orta / ${unit}`} value={money(Math.round(average * 100) / 100)} />
             <Kpi
@@ -173,9 +175,9 @@ export default function AdminStats() {
                 <p className="text-[0.8rem] text-inkdim mb-3">
                   {view === 'daily'
                     ? canOpenDay
-                      ? 'Hər gün — nağd və kart. Sütuna bas — həmin günün hesabatı açılır.'
-                      : 'Hər gün — nağd və kart.'
-                    : 'Hər ay — nağd və kart. Sütuna bas — həmin ayın günləri açılır.'}
+                      ? 'Hər gün — nağd, kart və beh. Sütuna bas — həmin günün hesabatı açılır.'
+                      : 'Hər gün — nağd, kart və beh.'
+                    : 'Hər ay — nağd, kart və beh. Sütuna bas — həmin ayın günləri açılır.'}
                 </p>
                 <BarChart
                   view={view}
@@ -385,6 +387,7 @@ function StatsTable({ view, data }) {
             <th className="py-2 px-3 font-bold text-right">Seans</th>
             <th className="py-2 px-3 font-bold text-right">Nağd</th>
             <th className="py-2 px-3 font-bold text-right">Kart</th>
+            <th className="py-2 px-3 font-bold text-right">Beh</th>
             <th className="py-2 pl-3 font-bold text-right">Cəmi</th>
           </tr>
         </thead>
@@ -396,6 +399,7 @@ function StatsTable({ view, data }) {
               <td className="py-2 px-3 text-right">{r.sessions}</td>
               <td className="py-2 px-3 text-right">{money(r.cash)}</td>
               <td className="py-2 px-3 text-right">{money(r.card)}</td>
+              <td className="py-2 px-3 text-right">{money(r.deposit ?? 0)}</td>
               <td className="py-2 pl-3 text-right font-bold">{money(r.total)}</td>
             </tr>
           ))}
@@ -407,6 +411,7 @@ function StatsTable({ view, data }) {
             <td className="py-2 px-3 text-right">{data.totals.sessions}</td>
             <td className="py-2 px-3 text-right">{money(data.totals.cash)}</td>
             <td className="py-2 px-3 text-right">{money(data.totals.card)}</td>
+            <td className="py-2 px-3 text-right">{money(data.totals.deposit ?? 0)}</td>
             <td className="py-2 pl-3 text-right text-primary">{money(data.totals.total)}</td>
           </tr>
         </tfoot>

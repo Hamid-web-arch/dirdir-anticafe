@@ -200,8 +200,8 @@ adminVisitsRouter.get('/visits', async (req, res) => {
   res.json({ day, today, visits: visits.map(publicVisit) })
 })
 
-// Tarixçə: qeyd olan günlər (yenidən köhnəyə) — müştəri sayı (nəfərlərin cəmi), bitmiş seansların cəmi, nağd və kart ayrıca
-// Beh öz üsulunda, qalıq (və ya hər nəfərin payı) seçilən üsulda sayılır (paymentSplit)
+// Tarixçə: qeyd olan günlər (yenidən köhnəyə) — müştəri sayı (nəfərlərin cəmi), bitmiş seansların cəmi; nağd, kart və beh ayrıca
+// Beh öz sütunundadır, qalıq (və ya hər nəfərin payı) seçilən üsulda sayılır (paymentSplit)
 adminVisitsRouter.get('/visits/days', async (req, res) => {
   const rows = await prisma.visit.findMany({
     select: {
@@ -220,13 +220,14 @@ adminVisitsRouter.get('/visits/days', async (req, res) => {
   const round2 = (n) => Math.round(n * 100) / 100
   const days = new Map()
   for (const v of rows) {
-    const d = days.get(v.day) ?? { day: v.day, count: 0, total: 0, cash: 0, card: 0 }
+    const d = days.get(v.day) ?? { day: v.day, count: 0, total: 0, cash: 0, card: 0, deposit: 0 }
     d.count += v.people
     if (v.endedAt && v.amount != null) {
       const split = paymentSplit(v)
       d.total = round2(d.total + Number(v.amount))
       d.cash = round2(d.cash + split.cash)
       d.card = round2(d.card + split.card)
+      d.deposit = round2(d.deposit + split.deposit)
     }
     days.set(v.day, d)
   }

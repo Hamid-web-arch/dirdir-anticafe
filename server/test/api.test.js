@@ -1477,7 +1477,7 @@ describe('statistika', () => {
     assert.equal(daily.body.buckets.length, 31)
     const d5 = daily.body.buckets.find((b) => b.key === '2026-03-05')
     assert.deepEqual([d5.total, d5.cash, d5.card, d5.people, d5.hall, d5.room], [23, 8, 15, 4, 8, 15])
-    assert.deepEqual(daily.body.totals, { people: 8, sessions: 4, total: 27, cash: 8, card: 19, other: 0, hall: 12, room: 15 })
+    assert.deepEqual(daily.body.totals, { people: 8, sessions: 4, total: 27, cash: 8, card: 19, deposit: 0, other: 0, hall: 12, room: 15 })
 
     const monthly = await api.get('/api/admin/stats?view=monthly&year=2026').set(bearer(adminToken))
     assert.equal(monthly.body.buckets.length, 12)
@@ -1816,34 +1816,32 @@ describe('beh (əvvəlcədən ödəniş)', () => {
     const day = end.body.visit.day
     const days = await api.get('/api/admin/visits/days').set(bearer(adminToken))
     const row = days.body.days.find((d) => d.day === day)
+    // Beh ayrıca sütundadır — nağd və karta qarışmır: beh 10, kart (qalıq) 5, nağd 0
     assert.equal(row.total, 15)
-    assert.equal(row.cash, 10)
-    assert.equal(row.card, 5)
+    assert.deepEqual([row.cash, row.card, row.deposit], [0, 5, 10])
 
     const stats = await api.get(`/api/admin/stats?view=daily&month=${day.slice(0, 7)}`).set(bearer(adminToken))
-    assert.equal(stats.body.totals.cash, 10)
-    assert.equal(stats.body.totals.card, 5)
+    assert.deepEqual([stats.body.totals.cash, stats.body.totals.card, stats.body.totals.deposit], [0, 5, 10])
 
-    // Beh kartla olubsa — hamısı kart; beh silinəndə — hamısı bitəndə seçilən üsulda
+    // Behin üsulu dəyişəndə də o, Beh sütununda qalır; beh silinəndə — hamısı bitəndə seçilən üsulda
     const fixed = await api.patch(`/api/admin/visits/${body.visit.id}`).set(bearer(adminToken)).send({ deposit: { amount: 10, method: 'card' } })
     assert.equal(fixed.body.visit.depositMethod, 'card')
     let after = (await api.get('/api/admin/visits/days').set(bearer(adminToken))).body.days.find((d) => d.day === day)
-    assert.equal(after.cash, 0)
-    assert.equal(after.card, 15)
+    assert.deepEqual([after.cash, after.card, after.deposit], [0, 5, 10])
     const removed = await api.patch(`/api/admin/visits/${body.visit.id}`).set(bearer(adminToken)).send({ deposit: null })
     assert.equal(removed.body.visit.deposit, null)
     after = (await api.get('/api/admin/visits/days').set(bearer(adminToken))).body.days.find((d) => d.day === day)
-    assert.equal(after.card, 15)
+    assert.deepEqual([after.card, after.deposit], [15, 0])
 
     // Beh məbləğdən çoxdursa — fərq qaytarılır (mənfi qalıq)
     const { paymentSplit } = await import('../src/visits.js')
     assert.deepEqual(
       paymentSplit({ endedAt: new Date(), amount: 8, deposit: 10, depositMethod: 'cash', paymentMethod: 'cash' }),
-      { cash: 8, card: 0, other: 0 },
+      { cash: -2, card: 0, deposit: 10, other: 0 },
     )
     assert.deepEqual(
-      paymentSplit({ endedAt: new Date(), amount: 8, deposit: 10, depositMethod: 'card', paymentMethod: 'cash' }),
-      { cash: -2, card: 10, other: 0 },
+      paymentSplit({ endedAt: new Date(), amount: 8, deposit: 10, depositMethod: 'card', paymentMethod: 'card' }),
+      { cash: 0, card: -2, deposit: 10, other: 0 },
     )
   })
 })
@@ -2124,8 +2122,7 @@ describe('Günün hesabatı — bir sifarişdə bir neçə nəfər', () => {
     assert.deepEqual(end.body.visit.persons.map((p) => p.amount), [11.33, 11.33, 11.34])
     assert.equal(end.body.visit.amount, 34)
     const row = (await api.get('/api/admin/visits/days').set(bearer(adminToken))).body.days.find((d) => d.day === end.body.visit.day)
-    assert.equal(row.cash, 10) // beh
-    assert.equal(row.card, 24)
+    assert.deepEqual([row.cash, row.card, row.deposit], [0, 24, 10]) // beh ayrıca
   })
 
   it('eyni üzv iki dəfə və ya iki sifarişdə ola bilməz; düzəlişdə nəfər əlavə edib çıxarmaq olur', async () => {
@@ -2265,7 +2262,7 @@ describe('ödəniş: bir hissəsi nağd, qalanı kart', () => {
 
     const row = async () => (await api.get('/api/admin/visits/days').set(bearer(adminToken))).body.days.find((d) => d.day === ok.body.visit.day)
     let r = await row()
-    assert.deepEqual([r.cash, r.card], [6, 1]) // beh 4 + 2 nağd, 1 kart
+    assert.deepEqual([r.cash, r.card, r.deposit], [2, 1, 4]) // 2 nağd + 1 kart, beh 4 ayrıca
 
     // Düzəliş: nağd hissəni dəyiş, yanlış dəyər, sonra karta keç
     const patch = (body) => api.patch(`/api/admin/visits/${v.id}`).set(bearer(adminToken)).send(body)
@@ -2276,7 +2273,7 @@ describe('ödəniş: bir hissəsi nağd, qalanı kart', () => {
     const card = await patch({ persons: [{ id: person.id }], payments: { [person.id]: 'card' } })
     assert.equal(card.body.visit.persons[0].cashAmount, null)
     r = await row()
-    assert.deepEqual([r.cash, r.card], [4, 3])
+    assert.deepEqual([r.cash, r.card, r.deposit], [0, 3, 4])
   })
 
   it('bütün sifariş üçün bir "nağd + kart": nəfərlərə bölünmür, sifarişdə ümumi nağd/kart saxlanır', async () => {

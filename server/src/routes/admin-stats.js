@@ -13,7 +13,7 @@ adminStatsRouter.use('/stats', requireAuth, requireAdmin, requirePermission('sta
 const round2 = (n) => Math.round(n * 100) / 100
 const pad = (n) => String(n).padStart(2, '0')
 
-const emptyBucket = (key, future) => ({ key, future, people: 0, sessions: 0, total: 0, cash: 0, card: 0, other: 0, hall: 0, room: 0 })
+const emptyBucket = (key, future) => ({ key, future, people: 0, sessions: 0, total: 0, cash: 0, card: 0, deposit: 0, other: 0, hall: 0, room: 0 })
 
 adminStatsRouter.get('/stats', async (req, res) => {
   const today = bakuDay()
@@ -55,10 +55,11 @@ adminStatsRouter.get('/stats', async (req, res) => {
     if (!v.endedAt || v.amount == null) continue
     const amount = Number(v.amount)
     b.total += amount
-    // Beh öz üsulunda, qalıq bitəndə seçilən üsulda
+    // Beh ayrıca, qalıq bitəndə seçilən üsulda (nağd / kart)
     const split = paymentSplit(v)
     b.cash += split.cash
     b.card += split.card
+    b.deposit += split.deposit
     b.other += split.other
     b[v.kind === 'room' ? 'room' : 'hall'] += amount
   }
@@ -68,6 +69,7 @@ adminStatsRouter.get('/stats', async (req, res) => {
     total: round2(b.total),
     cash: round2(b.cash),
     card: round2(b.card),
+    deposit: round2(b.deposit),
     other: round2(b.other),
     hall: round2(b.hall),
     room: round2(b.room),
@@ -79,6 +81,7 @@ adminStatsRouter.get('/stats', async (req, res) => {
     total: sum('total'),
     cash: sum('cash'),
     card: sum('card'),
+    deposit: sum('deposit'),
     other: sum('other'),
     hall: sum('hall'),
     room: sum('room'),

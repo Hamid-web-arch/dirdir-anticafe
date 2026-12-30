@@ -247,11 +247,11 @@ export function studentPercent(studentDiscount, hours) {
   return 0
 }
 
-// Bitmiş seansın pulu ödəniş üsullarına görə: beh öz üsuluna, qalıq (məbləğ − beh) bitəndə seçilən üsula.
+// Bitmiş seansın pulu: beh ayrıca (deposit), qalıq (məbləğ − beh) bitəndə seçilən üsula (nağd / kart).
 // Qalıq mənfi ola bilər (beh məbləğdən çox — fərq müştəriyə qaytarılır). Üsulu bilinməyən — "other".
 // Saytdakı src/pricing/visitPrice.js → paymentSplit ilə eynidir.
 export function paymentSplit(v) {
-  const split = { cash: 0, card: 0, other: 0 }
+  const split = { cash: 0, card: 0, deposit: 0, other: 0 }
   if (!v.endedAt || v.amount == null) return split
   const amount = Number(v.amount)
   const deposit = Number(v.deposit ?? 0)
@@ -266,7 +266,8 @@ export function paymentSplit(v) {
       split.card += due - c
     } else add(method, due)
   }
-  if (deposit > 0) add(v.depositMethod, deposit)
+  // Beh ayrıca sütundur (öz üsulu seansın üzərində qalır) — nağd və karta qarışmır
+  if (deposit > 0) split.deposit += deposit
   // Sifarişdə nəfərlər varsa — hər nəfərin payı öz üsulunda; beh birinci nəfərin ödəməsindən çıxılır
   if (v.paymentMethod === 'split' && v.cashAmount != null) {
     // Bütün sifariş üçün bir "nağd + kart" (nəfərlərə bölünmür)

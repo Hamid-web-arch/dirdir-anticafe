@@ -27,16 +27,18 @@ const personsText = (v) => {
   const persons = v.persons ?? []
   if (persons.length === 0 || (persons.length === 1 && !persons[0].user)) return ''
   return persons
-    .map((p) => {
+    .map((p, i) => {
       const who = p.user ? `${p.user.firstName} ${p.user.lastName}${p.user.customerCode ? ` (${p.user.customerCode})` : ''}` : 'Qonaq'
-      const how = p.paymentMethod === 'split' ? `nağd ${money(p.cashAmount ?? 0)} + kart ${money(Math.round((p.amount - (p.cashAmount ?? 0)) * 100) / 100)}` : METHOD[p.paymentMethod] ?? ''
-      const paid = p.amount != null ? ` ${money(p.amount)}${p.paymentMethod ? ` ${how}` : ''}` : ''
+      // Beh birinci nəfərin payından çıxılıb — o, ayrıca Beh sütunundadır; burada nəfərin özünün ödədiyi
+      const due = p.amount == null ? null : round2(p.amount - (i === 0 ? Number(v.deposit ?? 0) : 0))
+      const how = p.paymentMethod === 'split' ? `nağd ${money(p.cashAmount ?? 0)} + kart ${money(round2(due - (p.cashAmount ?? 0)))}` : METHOD[p.paymentMethod] ?? ''
+      const paid = p.amount != null ? ` ${money(due)}${p.paymentMethod ? ` ${how}` : ''}` : ''
       return `${who}${p.student ? ' (tələbə)' : ''}${paid}`
     })
     .join('; ')
 }
 
-// Bir seansın cədvəl sətri (PDF və Excel üçün eyni). Pul ödəniş üsullarına bölünür: beh öz üsulunda, qalıq — bitəndə.
+// Bir seansın cədvəl sətri (PDF və Excel üçün eyni). Pul bölünür: beh ayrıca sütunda, qalıq — bitəndə seçilən üsulda.
 function sessionRow(v) {
   const done = Boolean(v.endedAt)
   const split = paymentSplit(v)
@@ -50,6 +52,7 @@ function sessionRow(v) {
     duration: duration(v.minutes),
     cash: done && split.cash !== 0 ? split.cash : null,
     card: done && split.card !== 0 ? split.card : null,
+    deposit: done && split.deposit !== 0 ? split.deposit : null,
     other: done && split.other !== 0 ? split.other : null,
     discount: discountText(v),
     persons: personsText(v),
@@ -61,7 +64,7 @@ function totalsOf(visits) {
   const done = visits.filter((v) => v.endedAt)
   const by = (m) => round2(done.reduce((s, v) => s + paymentSplit(v)[m], 0))
   const total = round2(done.reduce((s, v) => s + v.amount, 0))
-  return { people: visits.reduce((s, v) => s + v.people, 0), sessions: visits.length, cash: by('cash'), card: by('card'), total }
+  return { people: visits.reduce((s, v) => s + v.people, 0), sessions: visits.length, cash: by('cash'), card: by('card'), deposit: by('deposit'), total }
 }
 
 // Günlərə görə qısa cədvəl (aylıq / aralıq hesabatın əvvəlində)
@@ -89,14 +92,14 @@ const cell = (value) => {
 }
 
 export function downloadCsv({ filename, visits }) {
-  const header = ['Tarix', 'Müştəri', 'Say', 'Yer', 'Giriş', 'Çıxış', 'Müddət', 'Nağd', 'Kart', 'Üsulsuz', 'Endirim / beh', 'Nəfərlər', 'Qeyd']
+  const header = ['Tarix', 'Müştəri', 'Say', 'Yer', 'Giriş', 'Çıxış', 'Müddət', 'Nağd', 'Kart', 'Beh', 'Üsulsuz', 'Endirim / beh', 'Nəfərlər', 'Qeyd']
   const lines = [header.map(cell).join(';')]
   for (const v of visits) {
     const r = sessionRow(v)
-    lines.push([r.day, r.name, r.people, r.place, r.start, r.end, r.duration, r.cash, r.card, r.other, r.discount, r.persons, r.note].map(cell).join(';'))
+    lines.push([r.day, r.name, r.people, r.place, r.start, r.end, r.duration, r.cash, r.card, r.deposit, r.other, r.discount, r.persons, r.note].map(cell).join(';'))
   }
   const t = totalsOf(visits)
-  lines.push(['Cəmi', '', t.people, '', '', '', '', t.cash, t.card, round2(t.total - t.cash - t.card) || null, '', '', ''].map(cell).join(';'))
+  lines.push(['Cəmi', '', t.people, '', '', '', '', t.cash, t.card, t.deposit, round2(t.total - t.cash - t.card - t.deposit) || null, '', '', ''].map(cell).join(';'))
   saveBlob(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), `${filename}.csv`)
 }
 
@@ -121,6 +124,7 @@ function sessionsTable(visits, withDate) {
     th('Müddət'),
     th('Nağd', 'right'),
     th('Kart', 'right'),
+    th('Beh', 'right'),
   ]
   const rows = visits.map((v) => {
     const r = sessionRow(v)
@@ -144,6 +148,7 @@ function sessionsTable(visits, withDate) {
       r.duration,
       { text: cash, alignment: 'right' },
       { text: num(r.card), alignment: 'right' },
+      { text: num(r.deposit), alignment: 'right' },
     ]
   })
   const columns = header.length
@@ -160,13 +165,14 @@ function sessionsTable(visits, withDate) {
       '',
       tf(money(t.cash), 'right'),
       tf(money(t.card), 'right'),
+      tf(money(t.deposit), 'right'),
     ],
   ]
   return {
     table: {
       headerRows: 1,
       dontBreakRows: true,
-      widths: [...(withDate ? [62] : []), '*', 24, 30, 32, 44, 36, 52, 52],
+      widths: [...(withDate ? [62] : []), '*', 24, 30, 32, 44, 36, 48, 48, 44],
       body,
     },
     layout: { hLineColor: LINE, vLineColor: LINE, paddingTop: () => 3, paddingBottom: () => 3 },
@@ -178,18 +184,19 @@ function summaryTable(visits) {
   return {
     table: {
       headerRows: 1,
-      widths: ['*', 50, 40, 60, 60, 64],
+      widths: ['*', 46, 36, 54, 54, 50, 60],
       body: [
-        [th('Gün'), th('Müştəri', 'right'), th('Seans', 'right'), th('Nağd', 'right'), th('Kart', 'right'), th('Cəmi', 'right')],
+        [th('Gün'), th('Müştəri', 'right'), th('Seans', 'right'), th('Nağd', 'right'), th('Kart', 'right'), th('Beh', 'right'), th('Cəmi', 'right')],
         ...daySummary(visits).map((d) => [
           dayText(d.day),
           { text: String(d.people), alignment: 'right' },
           { text: String(d.sessions), alignment: 'right' },
           { text: money(d.cash), alignment: 'right' },
           { text: money(d.card), alignment: 'right' },
+          { text: money(d.deposit), alignment: 'right' },
           { text: money(d.total), alignment: 'right', bold: true },
         ]),
-        [tf('Cəmi'), tf(String(t.people), 'right'), tf(String(t.sessions), 'right'), tf(money(t.cash), 'right'), tf(money(t.card), 'right'), tf(money(t.total), 'right')],
+        [tf('Cəmi'), tf(String(t.people), 'right'), tf(String(t.sessions), 'right'), tf(money(t.cash), 'right'), tf(money(t.card), 'right'), tf(money(t.deposit), 'right'), tf(money(t.total), 'right')],
       ],
     },
     layout: { hLineColor: LINE, vLineColor: LINE },
@@ -205,8 +212,8 @@ function kpis(t) {
   })
   return {
     table: {
-      widths: ['*', '*', '*', '*', '*'],
-      body: [[box('Gəlir', money(t.total)), box('Nağd', money(t.cash)), box('Kart', money(t.card)), box('Müştəri', String(t.people)), box('Seans', String(t.sessions))]],
+      widths: ['*', '*', '*', '*', '*', '*'],
+      body: [[box('Gəlir', money(t.total)), box('Nağd', money(t.cash)), box('Kart', money(t.card)), box('Beh', money(t.deposit)), box('Müştəri', String(t.people)), box('Seans', String(t.sessions))]],
     },
     layout: { hLineColor: LINE, vLineColor: LINE, paddingLeft: () => 8, paddingTop: () => 5, paddingBottom: () => 5 },
     margin: [0, 8, 0, 10],
